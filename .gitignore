@@ -1,1 +1,8 @@
 /Manifest*.toml
+.vscode/
+/docs/build/
+/docs/Manifest*.toml
+.DS_Store
+AI_LOG.md
+CLAUDE.md
+references/738-2023.pdf
