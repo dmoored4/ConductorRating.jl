@@ -10,4 +10,5 @@ Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 IEEE738 = {path = ".."}
 
 [compat]
+Dates = "<0.0.1, 1"
 Documenter = "1"
