@@ -16,3 +16,9 @@ makedocs(
         "Reference" => "reference.md",
     ],
 )
+
+# Publishes to the gh-pages branch when run in GitHub Actions; does nothing locally.
+deploydocs(
+    repo = "github.com/dmoored4/IEEE738.jl.git",
+    devbranch = "main",
+)
