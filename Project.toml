@@ -1,0 +1,13 @@
+name = "IEEE738"
+uuid = "1f70914d-fd35-4e9e-9784-1a88900e0579"
+authors = ["Daniel Moore"]
+version = "1.0.0-DEV"
+
+[compat]
+julia = "1.10.10"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]
