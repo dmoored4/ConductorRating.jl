@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "ConductorRating.jl"
+type: software
+authors:
+  - family-names: Moore
+    given-names: Daniel
+# version and date-released are left out so they cannot drift from Project.toml; Zenodo
+# takes both from each GitHub release.
+license: MIT
+repository-code: "https://github.com/dmoored4/ConductorRating.jl"
+url: "https://dmoored4.github.io/ConductorRating.jl/dev/"
+abstract: >-
+  Thermal ratings of bare overhead conductors in Julia. The calculation method is always
+  given explicitly; IEEE738() implements IEEE Std 738-2023. Every function cites the
+  section and equation number it implements, and inputs are Unitful quantities in any
+  compatible unit.
+keywords:
+  - overhead conductors
+  - thermal rating
+  - ampacity
+  - IEEE 738
+  - ambient-adjusted rating
+  - dynamic line rating
+  - power systems
+  - Julia
+references:
+  - type: standard
+    title: >-
+      IEEE Standard for Calculating the Current-Temperature Relationship of Bare Overhead
+      Conductors
+    authors:
+      - name: IEEE
+    publisher:
+      name: IEEE
+    number: "IEEE Std 738-2023"
+    year: 2023
+    isbn: "978-1-5044-9820-3"
