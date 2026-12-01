@@ -19,14 +19,15 @@ stay as the standard states them.
 
 - **Implemented:** IEEE 738 steady state: the §4.4 equations, steady-state rating
   (Eq. 2), steady-state temperature for a given current (§4.1.2); spans from coordinates;
-  sun position from solar time (Eqs. 25–29) or from UTC time via SolarPosition.jl.
+  sun position from solar time (Eqs. 25–29) or from UTC time via SolarPosition.jl;
+  span elevation from the GMTED2010 terrain grid.
 - **Planned:** CIGRE TB 601 as `CIGRE601()`; transient and dynamic cases (IEEE 738
   §4.2, §4.3, Eqs. 3–5 and 34); measured irradiance (raw Qse and GHI); span elevation
-  from terrain data as an optional extension; Annex C and F; a conductor library once a
-  citable data source exists.
+  from 3D line strings and user-supplied terrain maps; Annex C and F; a conductor library
+  once a citable data source exists.
 - **Out of scope:** sag-tension and clearance (their result, the maximum allowable
-  conductor temperature, is an input), reading GIS files, fetching weather or terrain
-  data, online elevation services, power flow.
+  conductor temperature, is an input), reading GIS files, fetching weather data,
+  online elevation services, power flow.
 
 ## Structure
 
@@ -35,10 +36,13 @@ src/ConductorRating.jl         module, exports, includes
 src/input_checks.jl            shared checks; each returns a plain number or throws
 src/inputs.jl                  RatingMethod, Conductor, Span, Weather, SolarTime, UTCTime
 src/geometry.jl                span azimuth and midpoint, spans_from_points, wind angle
+src/terrain.jl                 GMTED2010: span elevation from a terrain grid
 src/common.jl                  the main functions every method implements; shared solver
 src/ieee738/IEEE738Equations.jl  submodule: one function per IEEE 738 equation
 src/ieee738/method.jl          IEEE738 <: RatingMethod and its main-function methods
 ext/ConductorRatingSolarPositionExt.jl   UTCTime sun position via SolarPosition.jl
+Artifacts.toml                 GMTED2010 grids, one lazy artifact per statistic
+data/elevation/build.jl        builds those grids from USGS data (own environment)
 ```
 
 Users call the main functions, always with the method first:
@@ -64,8 +68,14 @@ throw an error that names it.
   printed once per session (`maxlog = 1`). This is the one physical default. Its error
   (Drake, 100 °C): ratings 1–2% low at sea level, 2–4% high at 1500 m, 4–8% high at
   2500 m; documented on the docs' Elevation page, which computes the table at build
-  time. No automatic terrain lookup for now: a coarse global grid adds tens of MB, and
-  online services would send possibly sensitive line coordinates to a third party.
+  time. Terrain lookup is opt-in: `GMTED2010(; statistic)` (`:min`, `:mean`, `:median` or
+  `:max` per 2′ cell, no default) is passed as a span's `elevation`, and a span takes the
+  highest cell along it. `:min` and `:max` are the lowest and highest value in any of
+  the four USGS products, which disagree on some coasts, so they bound the others. Each statistic is a whole-world lazy artifact on the GitHub
+  release `elevation-data-v1`, so downloading it reveals nothing about line locations.
+  The grids are not in git; `data/elevation/build.jl` rebuilds them and rebinds
+  `Artifacts.toml`. No online elevation services: they would send possibly sensitive
+  line coordinates to a third party.
 - **Weather takes a wind direction** (clockwise from North); the angle to each span is
   computed from the span's azimuth.
 - **Time inputs describe time only;** location comes from the span. `SolarTime` uses the

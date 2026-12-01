@@ -73,7 +73,9 @@ Weather can differ per span too: broadcast over a vector of weather with one ent
 span.
 
 Line data is usually 2D. A span without an `elevation` uses 500 m and warns once per
-session; see [Elevation](@ref) for what that costs in accuracy.
+session; see [Elevation](@ref) for what that costs in accuracy. To look elevation up from
+the coordinates instead, pass `elevation = GMTED2010(statistic = :median)` (or `:min`,
+`:mean`, `:max`); see [`GMTED2010`](@ref).
 
 ## Sun position
 
@@ -128,6 +130,8 @@ are in `ConductorRating.IEEE738Equations`; see the [Reference](@ref).
   cloud cover or shading. It is not part of IEEE 738; the default of 1 reproduces the
   standard. §4.5 asks that such adjustments be stated with results.
 - **[`UTCTime`](@ref)** replaces Eqs. (25)–(29) with SolarPosition.jl.
+- **[`GMTED2010`](@ref)** looks span elevation up from USGS terrain data, which the
+  standard leaves to the user.
 
 ## Scope
 
@@ -135,15 +139,15 @@ In scope: the heat balance and the ratings and temperatures that follow from it,
 small conveniences (span geometry from coordinates, wind angle from wind direction).
 
 Out of scope: sag-tension and clearance (their result, the maximum allowable conductor
-temperature, is an input here), reading GIS files, fetching weather or terrain data,
-conductor databases, and power flow.
+temperature, is an input here), reading GIS files, fetching weather data, online
+elevation services, conductor databases, and power flow.
 
 Potential development:
 
 - CIGRE TB 601 as a second method.
 - Transient and dynamic cases (IEEE 738 §4.2, §4.3, Eqs. 3–5 and 34).
 - Measured solar irradiance, as a raw value or as global horizontal irradiance.
-- Span elevation from terrain data, as an optional extension.
+- Span elevation from 3D line strings and from user-supplied terrain maps.
 - Radial temperature gradient (Annex C) and covered conductors (Annex F).
 - A conductor library, once a citable data source is available.
 

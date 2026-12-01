@@ -1,0 +1,31 @@
+[gmted2010_2arcmin_max]
+git-tree-sha1 = "c926bc4b2b3b772b0222c4d1491a27d72df847e6"
+lazy = true
+
+    [[gmted2010_2arcmin_max.download]]
+    sha256 = "23570cc414fe64c96b78fc6e4c4c1e826eb6e3da267f91006951305439bf8cfb"
+    url = "https://github.com/dmoored4/ConductorRating.jl/releases/download/elevation-data-v1/gmted2010_2arcmin_max.tar.gz"
+
+[gmted2010_2arcmin_mean]
+git-tree-sha1 = "210405c8b1bbcffc5d58abf8a1ab584b38c31f8b"
+lazy = true
+
+    [[gmted2010_2arcmin_mean.download]]
+    sha256 = "60e87bcb1074e09166278f5822236afb8496fca24b0980df4359e217f7b53a23"
+    url = "https://github.com/dmoored4/ConductorRating.jl/releases/download/elevation-data-v1/gmted2010_2arcmin_mean.tar.gz"
+
+[gmted2010_2arcmin_median]
+git-tree-sha1 = "327bf5856c538b7feff869e7d283ff79e65981e9"
+lazy = true
+
+    [[gmted2010_2arcmin_median.download]]
+    sha256 = "51faf3fe2d0aab34323a3c007574e8533d8c82641a6ff10e3c0b063c5fec7ff6"
+    url = "https://github.com/dmoored4/ConductorRating.jl/releases/download/elevation-data-v1/gmted2010_2arcmin_median.tar.gz"
+
+[gmted2010_2arcmin_min]
+git-tree-sha1 = "5e44d423989307b700c630594292d088dfb29cdf"
+lazy = true
+
+    [[gmted2010_2arcmin_min.download]]
+    sha256 = "abcbedab2817bd9c48d5a68aa9498976b4156cd615c2a5fe0e84d58e8081674f"
+    url = "https://github.com/dmoored4/ConductorRating.jl/releases/download/elevation-data-v1/gmted2010_2arcmin_min.tar.gz"

@@ -54,8 +54,9 @@ string: `n` points give `n - 1` spans.
 - `conductor`: the [`Conductor`](@ref) on every span.
 - `points`: endpoints `(latitude = …, longitude = …)` in degrees, in order along the
   line. GeoJSON and many GIS tools list longitude first; check the order when converting.
-- `elevation`: one value for every span, a vector with one value per span, or omitted
-  (500 m, with a warning; see [`Span`](@ref)).
+- `elevation`: one value for every span, a vector with one value per span, a terrain
+  map such as [`GMTED2010`](@ref), or omitted (500 m, with a warning; see
+  [`Span`](@ref)).
 """
 function spans_from_points(; conductor, points, elevation = nothing)
     length(points) >= 2 || throw(ArgumentError("`points` needs at least two points"))

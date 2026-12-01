@@ -70,15 +70,54 @@ every hour of a study, so it is worth removing when you can.
 ## Giving a better value
 
 - A rough value is enough: 100 m of error moves the rating by about 0.4%.
-- Use the highest ground elevation along the span, from a topographic map, a GIS tool
-  with a digital elevation model, or a mapping service. The conductor's height above
-  ground (tens of metres) can be ignored.
-- [`spans_from_points`](@ref) takes one `elevation` for every span, or a vector with one
-  value per span.
+- Look it up from the span's coordinates with [`GMTED2010`](@ref) (below), or use the
+  highest ground elevation along the span from a topographic map, a GIS tool with a
+  digital elevation model, or a mapping service. The conductor's height above ground
+  (tens of metres) can be ignored.
+- [`spans_from_points`](@ref) takes one `elevation` for every span, a vector with one
+  value per span, or a terrain map.
 
-## Why there is no automatic lookup
+## Looking elevation up from terrain data
 
-Estimating elevation from coordinates needs terrain data. A coarse global grid would add
-tens of megabytes to the package, and an online service would send line coordinates,
-which can be sensitive, to a third party. Terrain lookup may come later as an optional
-extension that users load when they want it.
+[`GMTED2010`](@ref) gives ground elevation from the U.S. Geological Survey's Global
+Multi-resolution Terrain Elevation Data 2010, on a 2-arc-minute grid. It is not part of
+IEEE 738, which takes the elevation as an input, so it is used only when you pass it:
+
+```julia
+terrain = GMTED2010(statistic = :median)
+spans = spans_from_points(conductor = drake, points = points, elevation = terrain)
+```
+
+- **Statistics.** Each 2′ cell holds one value of the ground elevation within it:
+  `:min`, `:mean`, `:median` or `:max`. There is no default. `:min` and `:max` bracket
+  the ground elevation, so ratings with each bound the effect of elevation: `:min`
+  gives the highest rating and `:max` the lowest.
+- **Highest along the span.** A span given by its endpoints gets the highest value among
+  the cells it passes through, following the standard's rule (§4.4.3.6, §4.4.5.6); most
+  spans lie in one or two cells. A span given by `azimuth` needs `longitude` and gets
+  its cell's value.
+- **Resolution.** A cell is 3.7 km north–south and 3.7 km × cos(latitude) east–west,
+  e.g. 3.7 × 2.8 km at 40°. In flat country the statistics agree to within metres; in
+  mountains they can differ by hundreds of metres, which `:min` and `:max` show.
+- **Coverage.** 56° S to 84° N; give the elevation directly outside it. The sea is 0 m,
+  so a cell on a coast mixes land and sea, which lowers its minimum, mean and median.
+  GMTED2010's median and maximum products leave out Greenland, so `:min`, `:median` and
+  `:max` throw there; `:mean` covers it.
+- **Agreement between statistics.** The four USGS products were processed separately
+  and disagree in places, mostly on coasts where the minimum product has land and the
+  others sea (northern Canada, British Columbia and Alaska, Nova Scotia, and islands
+  such as Molokai). So that `:min` and `:max` bound the others everywhere, they take
+  the lowest and highest value in any of the four products. Compared with the minimum
+  and maximum products alone, this raises `:max` in 14,459 cells (by more than 50 m in
+  1,953, at most 628 m) and lowers `:min` in 8,151 (by more than 50 m in 419, at most
+  374 m), out of 13.4 million land cells. Which product is right in those cells is not
+  known.
+- **Download.** Each statistic is downloaded the first time it is used, about 19 MB
+  (91 MB unpacked), into the Julia depot, and works offline from then on. Each file
+  covers the whole world, so downloading it reveals nothing about where your lines are.
+- **Source.** Danielson, J.J., and Gesch, D.B., 2011, *Global multi-resolution terrain
+  elevation data 2010 (GMTED2010)*, U.S. Geological Survey Open-File Report 2011-1073;
+  public domain. Each 2′ cell combines the 16 30″ cells in it: the lowest value in any
+  of the four products, the mean of the means, the median of the medians, or the
+  highest value in any of the four products. The script that builds the grids is `data/elevation/build.jl` in
+  the repository.

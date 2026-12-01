@@ -20,6 +20,7 @@ IEEE738
 Conductor
 Span
 spans_from_points
+GMTED2010
 Weather
 SolarTime
 UTCTime
@@ -43,6 +44,7 @@ ConductorRating.solar_heat_gain
 ```@docs
 ConductorRating.span_azimuth
 ConductorRating.span_midpoint
+ConductorRating.highest_elevation
 ConductorRating.wind_conductor_angle
 ```
 

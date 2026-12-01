@@ -20,6 +20,9 @@ include("drake.jl")
     @testset "Spans and geometry" begin
         include("spans.jl")
     end
+    @testset "Elevation from terrain maps" begin
+        include("terrain.jl")  # uses `point` from spans.jl
+    end
     @testset "Input checks" begin
         include("input_checks.jl")
     end
