@@ -1,3 +1,8 @@
+<p align="center">
+  <img src="docs/src/assets/logo.svg" width="180"
+       alt="ConductorRating.jl logo: an ACSR cross-section shaded from a hot core to a cool surface">
+</p>
+
 # ConductorRating.jl
 
 [![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://dmoored4.github.io/ConductorRating.jl/dev/)
