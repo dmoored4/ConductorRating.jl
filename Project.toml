@@ -1,4 +1,4 @@
-name = "IEEE738"
+name = "ConductorRating"
 uuid = "1f70914d-fd35-4e9e-9784-1a88900e0579"
 version = "0.1.0"
 authors = ["Daniel Moore"]
@@ -12,7 +12,7 @@ Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 SolarPosition = "5b9d1343-a731-5a90-8730-7bf8d89bf3eb"
 
 [extensions]
-IEEE738SolarPositionExt = "SolarPosition"
+ConductorRatingSolarPositionExt = "SolarPosition"
 
 [compat]
 Aqua = "0.8"

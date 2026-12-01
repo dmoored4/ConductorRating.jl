@@ -54,10 +54,15 @@ function wind_angle_degrees(wind_angle)
     ϕ = angle_in_degrees("wind_angle", wind_angle)
     if !(0 <= ϕ <= 90)
         throw(DomainError(wind_angle,
-            "the angle between wind and conductor axis must be between 0° and 90° " *
-            "(§4.4.3.8); `wind_conductor_angle` converts a wind direction"))
+            "the angle between wind and conductor axis must be between 0° and 90° (§4.4.3.8)"))
     end
     return ϕ
+end
+
+function azimuth_degrees(name, azimuth)
+    Z = angle_in_degrees(name, azimuth)
+    0 <= Z <= 360 || throw(DomainError(azimuth, "`$name` must be between 0° and 360°"))
+    return Z
 end
 
 function latitude_degrees(latitude)
@@ -83,4 +88,10 @@ function solar_hours(solar_time)
     t = ustrip(u"hr", solar_time)
     0 <= t < 24 || throw(DomainError(solar_time, "`solar_time` must be in [0, 24) hours"))
     return t
+end
+
+function check_irradiance_factor(irradiance_factor)
+    factor = ustrip(NoUnits, irradiance_factor)
+    factor >= 0 || throw(DomainError(irradiance_factor, "`irradiance_factor` cannot be negative"))
+    return factor
 end

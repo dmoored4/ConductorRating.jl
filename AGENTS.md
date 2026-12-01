@@ -1,8 +1,9 @@
-# Agent guidance for IEEE738.jl
+# Agent guidance for ConductorRating.jl
 
-IEEE738.jl implements IEEE Std 738-2023, *Calculating the Current-Temperature
-Relationship of Bare Overhead Conductors*, in Julia. This is an implementation and
-consistency problem, not a computational one. When goals conflict, rank them:
+ConductorRating.jl computes thermal ratings of bare overhead conductors. The calculation
+method is always explicit; `IEEE738()` implements IEEE Std 738-2023, *Calculating the
+Current-Temperature Relationship of Bare Overhead Conductors*. This is an implementation
+and consistency problem, not a computational one. When goals conflict, rank them:
 
 1. Fidelity to the standard
 2. Errors on ambiguous or invalid input
@@ -10,14 +11,66 @@ consistency problem, not a computational one. When goals conflict, rank them:
 4. Concision
 5. Performance (last; every calculation here is cheap)
 
-## Scope (v0.1)
+The aim is accurate ratings, not deliberately conservative ones; understating a rating
+has system costs too. Assumptions the standard itself specifies (e.g. clear atmosphere)
+stay as the standard states them.
 
-- In: the §4.4 equations needed for steady state; steady-state thermal rating (Eq. 2);
-  steady-state conductor temperature for a given current (§4.1.2); a conductor library.
-- Out for now: transient and dynamic cases (§4.2, §4.3, Eqs. 3–5, 34), Annex C, Annex F.
-- Solar has two methods. The IEEE 738 method (Eqs. 24–32) is the reference and is tested
-  pass/fail against §4.6.1. The SolarPosition.jl method (a package extension) supplies sun
-  position from a DateTime and location and is reported beside it for comparison only.
+## Scope
+
+- **Implemented:** IEEE 738 steady state: the §4.4 equations, steady-state rating
+  (Eq. 2), steady-state temperature for a given current (§4.1.2); spans from coordinates;
+  sun position from solar time (Eqs. 25–29) or from UTC time via SolarPosition.jl.
+- **Planned:** CIGRE TB 601 as `CIGRE601()`; transient and dynamic cases (IEEE 738
+  §4.2, §4.3, Eqs. 3–5 and 34); measured irradiance (raw Qse and GHI); span elevation
+  from terrain data as an optional extension; Annex C and F; a conductor library once a
+  citable data source exists.
+- **Out of scope:** sag-tension and clearance (their result, the maximum allowable
+  conductor temperature, is an input), reading GIS files, fetching weather or terrain
+  data, online elevation services, power flow.
+
+## Structure
+
+```
+src/ConductorRating.jl         module, exports, includes
+src/input_checks.jl            shared checks; each returns a plain number or throws
+src/inputs.jl                  RatingMethod, Conductor, Span, Weather, SolarTime, UTCTime
+src/geometry.jl                span azimuth and midpoint, spans_from_points, wind angle
+src/common.jl                  the main functions every method implements; shared solver
+src/ieee738/IEEE738Equations.jl  submodule: one function per IEEE 738 equation
+src/ieee738/method.jl          IEEE738 <: RatingMethod and its main-function methods
+ext/ConductorRatingSolarPositionExt.jl   UTCTime sun position via SolarPosition.jl
+```
+
+Users call the main functions, always with the method first:
+`steady_state_rating(IEEE738(), span, weather, time, 100u"°C")`. There is no default
+method.
+
+To add a method (e.g. CIGRE TB 601): add `src/cigre601/` with a `CIGRE601Equations`
+submodule and a `method.jl` that defines `CIGRE601 <: RatingMethod` and implements the
+main functions for it. Keep it simple: no plug-in framework, no term interfaces, no
+shared abstractions beyond what is literally identical between methods (input checks,
+span geometry, the bisection solver). Method-specific options live on the method object
+(e.g. `IEEE738(atmosphere = :clear)`). If a method needs an input the user did not give,
+throw an error that names it.
+
+## Design decisions (2026-12-01)
+
+- **Spans, not lines.** A `Span` has 2D endpoints (latitude, longitude), matching OSM line
+  strings, or an azimuth and latitude given directly. A branch is a plain vector of spans
+  (no `Branch` type: an alias would fail Julia's type invariance, and power-systems
+  packages use the name). Users rate each span and take the minimum.
+- **Elevation per span, 500 m default.** The standard's highest-elevation rule is applied
+  per span. Most line data is 2D, so a missing elevation becomes 500 m with a warning
+  printed once per session (`maxlog = 1`). This is the one physical default. Its error
+  (Drake, 100 °C): ratings 1–2% low at sea level, 2–4% high at 1500 m, 4–8% high at
+  2500 m; documented on the docs' Elevation page, which computes the table at build
+  time. No automatic terrain lookup for now: a coarse global grid adds tens of MB, and
+  online services would send possibly sensitive line coordinates to a third party.
+- **Weather takes a wind direction** (clockwise from North); the angle to each span is
+  computed from the span's azimuth.
+- **Time inputs describe time only;** location comes from the span. `SolarTime` uses the
+  method's own sun equations; `UTCTime` uses SolarPosition.jl for any method.
+- **No measured irradiance for now** (`MeasuredSun` was removed; planned work).
 
 ## Working rules
 
@@ -40,9 +93,9 @@ consistency problem, not a computational one. When goals conflict, rank them:
   with Unitful (`ustrip(u"K", T)`, i.e. 273.15) and say so in the docstring. Fitted
   constants such as 383.4 in Eq. 13 stay as printed. Tests allow for the small
   difference this makes relative to the printed examples.
-- Anything beyond the standard (cloud factors, measured irradiance, a more accurate sun
-  position, precipitation cooling) is opt-in, explicitly named, and documented as
-  non-standard. Section 4.5 requires such effects to be stated.
+- Anything beyond the standard (cloud factors, SolarPosition.jl, terrain data) is
+  opt-in, explicitly named, and documented as non-standard. Section 4.5 requires such
+  effects to be stated.
 - Where a worked example disagrees with its equation, follow the equation and record the
   discrepancy in a comment next to the test.
 
@@ -52,7 +105,7 @@ consistency problem, not a computational one. When goals conflict, rank them:
   number given for a dimensional input must throw an error.
 - Pattern: convert each input at the top of the function to the SI unit printed next to
   the equation, evaluate the equation verbatim, attach the output unit. Do not carry
-  units through empirical curve fits. Illustrative:
+  units through empirical curve fits:
 
   ```julia
   function natural_convection(; air_density, diameter, surface_temperature, air_temperature)
@@ -64,7 +117,7 @@ consistency problem, not a computational one. When goals conflict, rank them:
   ```
 
 - Angles: `ustrip(u"°", 90)` silently treats `90` as radians. Every angle input must be
-  checked explicitly to be a quantity with angle units.
+  checked explicitly to be a quantity with angle units (`angle_in_degrees`).
 - °C and °F are affine: differences work, sums do not. Convert to plain °C numbers
   before averaging (Eq. 12).
 - Dimensionless inputs go through `ustrip(NoUnits, x)`, which throws for dimensional
@@ -77,27 +130,25 @@ consistency problem, not a computational one. When goals conflict, rank them:
 - Write generic code. Annotate argument types only to dispatch or to reject invalid
   input. No `::Float64`.
 - Struct fields use type parameters, not concrete or abstract annotations:
-  `struct Conductor{L,E} diameter::L; emissivity::E; ... end`.
+  `struct Conductor{D,E} diameter::D; emissivity::E; ... end`.
 - Functions are scalar. Users broadcast with `.` or loop; do not write vectorized
   methods. Structs that are passed whole define `Base.broadcastable(x::T) = Ref(x)`.
-- Keyword arguments are not broadcast over by `.`. Keep inputs that users sweep (weather,
-  temperatures, times) out of keyword arguments, or bundle them.
-- Constructors, and functions with more than one argument, take keyword arguments only,
-  so arguments with the same units (e.g. `Ts` and `Ta`) cannot be swapped silently. The
-  exceptions are the problem-level functions (`heat_balance`, `steady_state_rating`,
-  `steady_state_temperature`, `solar_heat_gain(line, sun)`): their positional arguments
-  have distinct types, and they must broadcast.
+- Keyword arguments are not broadcast over by `.`.
+- Constructors, `spans_from_points`, and equation functions with more than one argument
+  take keyword arguments only, so arguments with the same units cannot be swapped
+  silently. The main functions take positional arguments of distinct types (method,
+  span, weather, time, temperature or current) so they broadcast.
 - No default values for physical properties (diameter, emissivity, absorptivity,
-  elevation, resistance, mass). No module-level constants computed from assumed inputs.
-  No global mutable state.
+  resistance, mass). The one exception is span elevation (see the design decisions).
+  No module-level constants computed from assumed inputs. No global mutable state.
 - Throw `ArgumentError` or `DomainError` with a message that says what was received and
   what was expected. Prefer an error over a silent guess, clamp, fold, or extrapolation.
 - Signatures, keyword names, and struct fields use descriptive names (`air_temperature`,
   `wind_speed`, `diameter`). Inside function bodies, name local variables after the
   standard's symbols (`Ts`, `Ta`, `D0`, `ρf`, `μf`, `kf`, `NRe`, `Kangle`, `Hc`, `Zc`,
   `Qse`, ...) so the equations read against the PDF.
-- Conductor library: every value cites its source (document, table, edition) in a
-  comment. Never fill in a value from memory. Properties that depend on surface condition
+- Conductor data: every value cites its source (document, table, edition) in a comment.
+  Never fill in a value from memory. Properties that depend on surface condition
   (emissivity, absorptivity) are never inferred from conductor type.
 
 ## Documentation
@@ -114,19 +165,16 @@ Natural convection heat loss per unit length, ``q_{cn}``.
 IEEE 738-2023 §4.4.3.1, Eq. (7):
 
 ```math
-q_{cn} = 3.645 \\, \\rho_f^{0.5} \\, D_0^{0.75} \\, (T_s - T_a)^{1.25}
+q_{cn} = 3.645 \\, ρ_f^{0.5} \\, D_0^{0.75} \\, (T_s - T_a)^{1.25}
 ```
 
-# Arguments
-- `air_density` (``ρ_f``): air density at the film temperature (mass/volume), Eq. (15)
-- `diameter` (``D_0``): conductor outside diameter (length)
-- `surface_temperature` (``T_s``), `air_temperature` (``T_a``)
-
-Returns power per unit length in W/m.
+Returns W/m.
 """
 ````
 
 Comments explain why (a choice, an erratum, a clamp the standard requires), not what.
+Docstrings inside `IEEE738Equations` must fully qualify `@ref` links to names in the main
+module (e.g. `` [`ConductorRating.IEEE738`](@ref) ``).
 
 ## Tests
 
@@ -134,14 +182,14 @@ Comments explain why (a choice, an erratum, a clamp the standard requires), not 
   precision printed there. The examples round intermediate values; chained results need a
   looser `rtol`, with a comment saying why.
 - Run each worked example with both SI and US-unit inputs.
-- The docs include a side-by-side table for §4.6.1, computed at docs build time: printed
-  value, IEEE 738 method, SolarPosition.jl method. Only the IEEE 738 method is pass/fail.
 - Test that invalid or ambiguous inputs throw (`@test_throws`).
 - Compare temperatures as plain °C numbers (`ustrip(u"°C", T) ≈ 97.5 atol = 0.05`):
   Unitful's `≈` does not apply `atol` correctly to °C quantities.
-- Docs build: `julia --project=docs docs/make.jl`. The README validation table is a copy
-  of the docs table; regenerate it when results change.
+- In keyword calls that use the shorthand `f(; x)`, keep the `;`: without it `x` is
+  passed positionally.
 - Run the suite with `julia --project -e 'using Pkg; Pkg.test()'`.
+- Docs build: `julia --project=docs docs/make.jl`. The README validation table is a copy
+  of the docs table (`docs/src/validation.md`); regenerate it when results change.
 
 ## AI disclosure log
 

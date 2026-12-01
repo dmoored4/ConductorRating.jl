@@ -11,8 +11,8 @@ the line; line running East-West at sea level; clear atmosphere; latitude 30° N
 (N = 161), 11:00 solar time.
 
 ```@setup validation
-using IEEE738, Unitful, SolarPosition, Dates, Markdown
-const I7 = IEEE738
+using ConductorRating, Unitful, SolarPosition, Dates, Markdown
+const E = ConductorRating.IEEE738Equations
 
 drake = Conductor(
     diameter = 28.14u"mm",
@@ -20,57 +20,54 @@ drake = Conductor(
     absorptivity = 0.8,
     resistance = (25u"°C" => 7.283e-5u"Ω/m", 75u"°C" => 8.688e-5u"Ω/m"),
 )
-line = OverheadLine(conductor = drake, azimuth = 90u"°", elevation = 0u"m")
-weather = Weather(air_temperature = 40u"°C", wind_speed = 0.61u"m/s", wind_angle = 90u"°")
-ieee_sun = IEEE738Sun(latitude = 30u"°", day_of_year = 161, solar_time = 11u"hr")
-solarposition_sun = SolarPositionSun(
-    utc_datetime = DateTime(2023, 6, 10, 11),
-    latitude = 30u"°",
-    longitude = 0u"°",
-)
+span = Span(conductor = drake, azimuth = 90u"°", latitude = 30u"°", longitude = 0u"°",
+            elevation = 0u"m")
+weather = Weather(air_temperature = 40u"°C", wind_speed = 0.61u"m/s", wind_direction = 0u"°")
+solar_time = SolarTime(day_of_year = 161, solar_time = 11u"hr")
+utc_time = UTCTime(DateTime(2023, 6, 10, 11))
 
 Ts, Ta, D0 = 100u"°C", 40u"°C", 28.14u"mm"
 
 # Air properties and convection, §4.6.1.2–4.6.1.3
-Tfilm = I7.film_temperature(surface_temperature = Ts, air_temperature = Ta)
-ρf = I7.air_density(elevation = 0u"m", film_temperature = Tfilm)
-μf = I7.air_viscosity(Tfilm)
-kf = I7.air_thermal_conductivity(Tfilm)
-NRe = I7.reynolds_number(diameter = D0, air_density = ρf, wind_speed = 0.61u"m/s",
-                         air_viscosity = μf)
-qcn = I7.natural_convection(air_density = ρf, diameter = D0, surface_temperature = Ts,
-                            air_temperature = Ta)
+Tfilm = E.film_temperature(surface_temperature = Ts, air_temperature = Ta)
+ρf = E.air_density(elevation = 0u"m", film_temperature = Tfilm)
+μf = E.air_viscosity(Tfilm)
+kf = E.air_thermal_conductivity(Tfilm)
+NRe = E.reynolds_number(diameter = D0, air_density = ρf, wind_speed = 0.61u"m/s",
+                        air_viscosity = μf)
+qcn = E.natural_convection(air_density = ρf, diameter = D0, surface_temperature = Ts,
+                           air_temperature = Ta)
 forced = (wind_direction_factor = 1, reynolds_number = NRe, air_thermal_conductivity = kf,
           surface_temperature = Ts, air_temperature = Ta)
-qc1 = I7.forced_convection_low_reynolds(; forced...)
-qc2 = I7.forced_convection_high_reynolds(; forced...)
+qc1 = E.forced_convection_low_reynolds(; forced...)
+qc2 = E.forced_convection_high_reynolds(; forced...)
 
 # Radiation, §4.6.1.4
-qr = I7.radiated_heat_loss(diameter = D0, emissivity = 0.8, surface_temperature = Ts,
-                           air_temperature = Ta)
+qr = E.radiated_heat_loss(diameter = D0, emissivity = 0.8, surface_temperature = Ts,
+                          air_temperature = Ta)
 
-# Solar, §4.6.1.5, IEEE 738 method step by step
-δ = I7.solar_declination(161)
-ω = I7.hour_angle(11u"hr")
-χ = I7.solar_azimuth_variable(latitude = 30u"°", declination = δ, hour_angle = ω)
+# Solar, §4.6.1.5: IEEE 738 steps that have no counterpart in SolarPosition.jl
+δ = E.solar_declination(161)
+ω = E.hour_angle(11u"hr")
+χ = E.solar_azimuth_variable(latitude = 30u"°", declination = δ, hour_angle = ω)
 
-# Solar, the same steps after the sun position for each method
-function solar_terms(sun)
-    (; altitude, azimuth) = sun_position(sun)
-    Qs = I7.solar_heat_intensity(altitude; atmosphere = :clear)
-    θ = I7.solar_incidence_angle(solar_altitude = altitude, solar_azimuth = azimuth,
-                                 line_azimuth = 90u"°")
-    qs = I7.solar_heat_gain(absorptivity = 0.8, heat_intensity = Qs, incidence_angle = θ,
-                            diameter = D0)
+# Solar, the same steps after the sun position for each time input
+function solar_terms(when)
+    (; altitude, azimuth) = sun_position(IEEE738(), span, when)
+    Qs = E.solar_heat_intensity(altitude; atmosphere = :clear)
+    θ = E.solar_incidence_angle(solar_altitude = altitude, solar_azimuth = azimuth,
+                                line_azimuth = 90u"°")
+    qs = E.solar_heat_gain(absorptivity = 0.8, heat_intensity = Qs, incidence_angle = θ,
+                           diameter = D0)
     return (; altitude, azimuth, Qs, θ, qs)
 end
-ieee = solar_terms(ieee_sun)
-sp = solar_terms(solarposition_sun)
+ieee = solar_terms(solar_time)
+sp = solar_terms(utc_time)
 
 # Resistance and rating, §4.6.1.6–4.6.1.7
-R = conductor_resistance(drake, 100u"°C")
-I_ieee = steady_state_rating(line, weather, ieee_sun, 100u"°C")
-I_sp = steady_state_rating(line, weather, solarposition_sun, 100u"°C")
+R = conductor_resistance(IEEE738(), drake, 100u"°C")
+I_ieee = steady_state_rating(IEEE738(), span, weather, solar_time, 100u"°C")
+I_sp = steady_state_rating(IEEE738(), span, weather, utc_time, 100u"°C")
 
 value(x, u) = string(round(ustrip(u, x); sigdigits = 5))
 value(x::Real) = string(round(x; sigdigits = 5))
@@ -110,16 +107,16 @@ Markdown.parse(table) # hide
 ## Reading the table
 
 - **Printed in §4.6.1** is the value as printed in the standard.
-- **IEEE 738 method** uses [`IEEE738Sun`](@ref). The tests require it to match the printed
+- **IEEE 738 method** uses [`SolarTime`](@ref). The tests require it to match the printed
   value to the printed precision, with two documented allowances:
   - Eqs. (13) and (21) convert °C to K with 273.15 instead of 273, which raises qr by
     about 0.1% and lowers NRe by about 0.1%.
   - The standard rounds intermediate values before reusing them; this package does not.
     For example, χ is printed as -2.24 because δ was rounded to 23.0° first.
-- **SolarPosition.jl** uses [`SolarPositionSun`](@ref) at 2023-06-10 11:00 UTC and 0°
-  longitude, where clock time and solar time agree to within about a minute (the equation
-  of time on June 10). Only the solar rows and the rating differ from the IEEE 738 method.
-  *same* means the value does not depend on the sun position; — means the step does not
-  exist in that method.
+- **SolarPosition.jl** uses [`UTCTime`](@ref) at 2023-06-10 11:00 UTC on a span at 0°
+  longitude, where clock time and solar time agree to within about a minute (the
+  equation of time on June 10). Only the solar rows and the rating differ from the IEEE
+  738 method. *same* means the value does not depend on the sun position; — means the
+  step does not exist in that method.
 
 The full code that builds this table is in `docs/src/validation.md`.

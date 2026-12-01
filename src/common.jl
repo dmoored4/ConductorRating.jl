@@ -1,0 +1,105 @@
+# The functions every rating method implements, and the code methods share.
+
+"""
+    steady_state_rating(method, span, weather, time, conductor_temperature)
+
+Steady-state thermal rating: the current that holds the conductor at
+`conductor_temperature`, usually its maximum allowable temperature.
+
+Broadcasts over any argument. For a branch, rate each span and take the minimum:
+`minimum(steady_state_rating.(IEEE738(), spans, weather, time, 100u"°C"))`.
+
+Returns amperes.
+"""
+function steady_state_rating end
+
+"""
+    steady_state_temperature(method, span, weather, time, current)
+
+Steady-state conductor temperature for a given `current`.
+
+Returns °C.
+"""
+function steady_state_temperature end
+
+"""
+    heat_balance(method, span, weather, time, conductor_temperature)
+
+The terms of the steady-state heat balance at `conductor_temperature`, as a NamedTuple.
+The terms depend on the method.
+"""
+function heat_balance end
+
+"""
+    solar_heat_gain(method, span, time)
+
+Solar heat gain per unit length on `span` at `time`.
+
+Returns W/m.
+"""
+function solar_heat_gain end
+
+"""
+    conductor_resistance(method, conductor, temperature)
+
+Resistance per unit length of `conductor` at `temperature`, as the method specifies.
+
+Returns Ω/m.
+"""
+function conductor_resistance end
+
+"""
+    sun_position(method, span, time)
+
+Solar altitude ``H_c`` and azimuth ``Z_c`` at the span, as `(; altitude, azimuth)` in
+degrees. Azimuth is clockwise from North. Altitude is limited to 0° at night.
+
+- With a [`SolarTime`](@ref): the method's own solar position equations.
+- With a [`UTCTime`](@ref): SolarPosition.jl at the span's location, for any method.
+  Requires `using SolarPosition` and a span with a longitude.
+"""
+function sun_position end
+
+function sun_position(::RatingMethod, span, time::UTCTime)
+    if span.longitude === nothing
+        throw(ArgumentError(
+            "UTCTime needs the span's longitude: build the span from `start` and `stop`, " *
+            "or give `longitude`"))
+    end
+    if isempty(methods(solarposition_altitude_azimuth))
+        throw(ArgumentError("UTCTime requires SolarPosition.jl: run `using SolarPosition`"))
+    end
+    return solarposition_altitude_azimuth(span.latitude, span.longitude, time.datetime)
+end
+
+"""
+    solarposition_altitude_azimuth(latitude, longitude, datetime)
+
+Defined by the SolarPosition.jl package extension.
+"""
+function solarposition_altitude_azimuth end
+
+"""
+    solve_temperature(heat_surplus, air_temperature)
+
+The conductor temperature at which `heat_surplus` crosses zero, found by bisection.
+`heat_surplus(T)` takes a temperature in °C and returns cooling minus heating in W/m, both
+as plain numbers; it is never positive at the air temperature.
+
+Returns °C.
+"""
+function solve_temperature(heat_surplus, air_temperature)
+    Ta = ustrip(u"°C", air_temperature)
+    upper = temperature_search_limit(heat_surplus, Ta)
+    return find_zero(heat_surplus, (Ta, upper), Bisection()) * u"°C"
+end
+
+# Upper end of the bisection bracket, in °C. 100 °C is tried first because IEEE 738's
+# resistance interpolation (Eq. 33) changes there, and temperatures above it need
+# R(200 °C).
+function temperature_search_limit(heat_surplus, Ta)
+    for T in (100.0, 200.0, 500.0, 1000.0)
+        T > Ta && heat_surplus(T) > 0 && return T
+    end
+    throw(DomainError(Ta, "no steady-state conductor temperature below 1000 °C"))
+end

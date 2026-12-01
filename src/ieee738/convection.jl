@@ -40,22 +40,6 @@ function wind_direction_factor(wind_angle)
 end
 
 """
-    wind_conductor_angle(; wind_direction, line_azimuth)
-
-Angle between the wind and the conductor axis, from 0° to 90°, as
-[`Weather`](@ref) and Eq. (19) require.
-
-Both angles are measured clockwise from North. The wind direction may be the direction
-the wind blows from or towards; the result is the same.
-"""
-function wind_conductor_angle(; wind_direction, line_azimuth)
-    wind = angle_in_degrees("wind_direction", wind_direction)
-    line = angle_in_degrees("line_azimuth", line_azimuth)
-    difference = mod(wind - line, 180)
-    return min(difference, 180 - difference) * u"°"
-end
-
-"""
     natural_convection(; air_density, diameter, surface_temperature, air_temperature)
 
 Natural convection heat loss per unit length, ``q_{cn}``.
@@ -140,7 +124,8 @@ IEEE 738-2023 §4.4.3, Eq. (6):
 q_c = \\max(q_{cn}, q_{c1}, q_{c2})
 ```
 
-Air properties are evaluated at the film temperature, Eqs. (12)–(17).
+Air properties are evaluated at the film temperature, Eqs. (12)–(17). `wind_angle` is
+the angle between the wind and the conductor axis, from 0° to 90°.
 
 Returns W/m.
 """

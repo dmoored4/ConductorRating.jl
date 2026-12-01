@@ -1,10 +1,10 @@
 using Documenter
-using IEEE738
-using SolarPosition  # loads IEEE738's SolarPosition extension for the examples
+using ConductorRating
+using SolarPosition  # loads ConductorRating's SolarPosition extension for the examples
 
 makedocs(
-    sitename = "IEEE738.jl",
-    modules = [IEEE738],
+    sitename = "ConductorRating.jl",
+    modules = [ConductorRating],
     checkdocs = :exports,
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", "false") == "true",
@@ -12,6 +12,7 @@ makedocs(
     ),
     pages = [
         "Home" => "index.md",
+        "Elevation" => "elevation.md",
         "Validation" => "validation.md",
         "Reference" => "reference.md",
     ],
@@ -19,6 +20,6 @@ makedocs(
 
 # Publishes to the gh-pages branch when run in GitHub Actions; does nothing locally.
 deploydocs(
-    repo = "github.com/dmoored4/IEEE738.jl.git",
+    repo = "github.com/dmoored4/ConductorRating.jl.git",
     devbranch = "main",
 )

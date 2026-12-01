@@ -1,20 +1,20 @@
-# IEEE738.jl
+# ConductorRating.jl
 
-[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://dmoored4.github.io/IEEE738.jl/dev/)
-[![Build Status](https://github.com/dmoored4/IEEE738.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/dmoored4/IEEE738.jl/actions/workflows/CI.yml?query=branch%3Amain)
+[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://dmoored4.github.io/ConductorRating.jl/dev/)
+[![Build Status](https://github.com/dmoored4/ConductorRating.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/dmoored4/ConductorRating.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
-Steady-state current-temperature calculations for bare overhead conductors following
-IEEE Std 738-2023, *IEEE Standard for Calculating the Current-Temperature Relationship of
-Bare Overhead Conductors*. Every function cites the section and equation number it
-implements. Inputs are [Unitful](https://github.com/PainterQubits/Unitful.jl) quantities
-in any compatible unit.
+Thermal ratings of bare overhead conductors in Julia. The calculation method is always
+given explicitly; `IEEE738()` implements IEEE Std 738-2023, *IEEE Standard for
+Calculating the Current-Temperature Relationship of Bare Overhead Conductors*. Every
+function cites the section and equation number it implements, and inputs are
+[Unitful](https://github.com/PainterQubits/Unitful.jl) quantities in any compatible unit.
 
 ## Installation
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/dmoored4/IEEE738.jl")
+Pkg.add(url = "https://github.com/dmoored4/ConductorRating.jl")
 ```
 
 ## Example
@@ -22,7 +22,7 @@ Pkg.add(url = "https://github.com/dmoored4/IEEE738.jl")
 The standard's §4.6.1 worked example: Drake ACSR at 100 °C.
 
 ```julia
-using IEEE738, Unitful
+using ConductorRating, Unitful
 
 drake = Conductor(
     diameter = 28.14u"mm",
@@ -30,21 +30,35 @@ drake = Conductor(
     absorptivity = 0.8,
     resistance = (25u"°C" => 7.283e-5u"Ω/m", 75u"°C" => 8.688e-5u"Ω/m"),
 )
-line = OverheadLine(conductor = drake, azimuth = 90u"°", elevation = 0u"m")
-weather = Weather(air_temperature = 40u"°C", wind_speed = 0.61u"m/s", wind_angle = 90u"°")
-sun = IEEE738Sun(latitude = 30u"°", day_of_year = 161, solar_time = 11u"hr")
+span = Span(conductor = drake, azimuth = 90u"°", latitude = 30u"°", elevation = 0u"m")
+weather = Weather(air_temperature = 40u"°C", wind_speed = 0.61u"m/s", wind_direction = 0u"°")
+when = SolarTime(day_of_year = 161, solar_time = 11u"hr")
 
-steady_state_rating(line, weather, sun, 100u"°C")       # 1025.5 A   (Eq. 2)
-steady_state_temperature(line, weather, sun, 1000u"A")  # 97.46 °C   (§4.1.2)
-heat_balance(line, weather, sun, 100u"°C")              # qc, qr, qs, R (Eq. 1)
+steady_state_rating(IEEE738(), span, weather, when, 100u"°C")       # 1025.5 A  (Eq. 2)
+steady_state_temperature(IEEE738(), span, weather, when, 1000u"A")  # 97.46 °C  (§4.1.2)
+heat_balance(IEEE738(), span, weather, when, 100u"°C")              # qc, qr, qs, R (Eq. 1)
+```
+
+A branch is a vector of spans, e.g. from the points of an OpenStreetMap line string.
+Rate each span and take the minimum:
+
+```julia
+spans = spans_from_points(conductor = drake, points = points, elevation = 1000u"m")
+minimum(steady_state_rating.(IEEE738(), spans, weather, when, 100u"°C"))
 ```
 
 To locate the sun from a UTC date and time instead of solar time, load
 [SolarPosition.jl](https://github.com/JuliaAstro/SolarPosition.jl) and use
-`SolarPositionSun(utc_datetime = ..., latitude = ..., longitude = ...)`.
+`UTCTime(DateTime(...))` with spans that have a longitude.
 
-Functions work on one case at a time; use `.` or a loop for many, e.g.
-`steady_state_rating.(line, weathers, sun, 100u"°C")`.
+## Elevation
+
+Elevation above sea level changes air density and solar intensity, and so the rating.
+Line data is usually 2D, so a span without an `elevation` uses 500 m and warns once per
+session. That makes ratings 1–2% low for spans near sea level and 4–8% high at 2500 m.
+Give each span the highest ground elevation along it when you can; a value to the
+nearest 100 m is enough. See the
+[Elevation](https://dmoored4.github.io/ConductorRating.jl/dev/elevation/) page.
 
 ## Validation
 
@@ -78,32 +92,53 @@ Small differences from the printed values come from two sources:
   computing χ); this package does not.
 
 The SolarPosition.jl column uses 2023-06-10 11:00 UTC at 0° longitude. The
-[Validation](https://dmoored4.github.io/IEEE738.jl/dev/validation/) page of the
+[Validation](https://dmoored4.github.io/ConductorRating.jl/dev/validation/) page of the
 documentation recomputes this table on every docs build and explains each column.
 
 ## Conventions
 
 - Dimensional inputs must be Unitful quantities; plain numbers throw. Angles must carry
   `u"°"` or `u"rad"`, since Unitful would read a plain `90` as radians.
-- Physical properties have no defaults. Inputs outside what the standard defines throw
-  rather than being clamped or extrapolated.
-- Constructors and equation-level functions take keyword arguments.
-- Equation-level functions (`IEEE738.natural_convection`, `IEEE738.solar_altitude`, ...)
-  are public but not exported.
+- The method is the first argument of every main function, with no default.
+- Physical properties have no defaults, except span elevation. Inputs outside what the
+  standard defines throw rather than being clamped or extrapolated.
+- The aim is accurate ratings, not deliberately conservative ones; assumptions the
+  standard makes (clear air, full sun) are kept as it states them.
 
 ## Not part of IEEE 738
 
-- `irradiance_factor` on the sun types scales solar heat intensity, e.g. for cloud cover.
-  The default of 1 reproduces the standard. §4.5 asks that such adjustments be stated
-  with results.
-- `SolarPositionSun` replaces the standard's sun position equations (25)–(29).
+- `IEEE738(irradiance_factor = ...)` scales solar heat intensity, e.g. for cloud cover or
+  shading. The default of 1 reproduces the standard. §4.5 asks that such adjustments be
+  stated with results.
+- `UTCTime` replaces the standard's sun position equations (25)–(29) with
+  SolarPosition.jl.
 
-## Not yet implemented
+## Potential development
 
-Transient and dynamic cases (§4.2, §4.3), radial temperature gradient (Annex C), covered
-conductors (Annex F), and a conductor library.
+- CIGRE TB 601 as a second method, `CIGRE601()`.
+- Transient and dynamic cases (IEEE 738 §4.2, §4.3).
+- Measured solar irradiance, as a raw value or as global horizontal irradiance.
+- Span elevation from terrain data, as an optional extension.
+- Radial temperature gradient (Annex C) and covered conductors (Annex F).
+- A conductor library, once a citable data source is available.
+
+Out of scope: sag-tension and clearance (their result, the maximum allowable conductor
+temperature, is an input), reading GIS files, fetching weather or terrain data, and power
+flow.
 
 ## Documentation
 
-[dmoored4.github.io/IEEE738.jl](https://dmoored4.github.io/IEEE738.jl/dev/): quick start,
-validation against the standard, and a reference organized by section of IEEE 738-2023.
+[dmoored4.github.io/ConductorRating.jl](https://dmoored4.github.io/ConductorRating.jl/dev/):
+quick start, elevation, validation against the standard, and a reference organized by
+section of IEEE 738-2023.
+
+## References
+
+- IEEE Std 738-2023 (Revision of IEEE Std 738-2012), *IEEE Standard for Calculating the
+  Current-Temperature Relationship of Bare Overhead Conductors*, IEEE, 2023,
+  ISBN 978-1-5044-9820-3.
+- [SolarPosition.jl](https://github.com/JuliaAstro/SolarPosition.jl), used by `UTCTime`
+  with its default PSA algorithm (Blanco-Muriel et al., *Solar Energy* 70(5), 2001).
+
+ConductorRating.jl is not affiliated with or endorsed by IEEE. It implements the
+standard's equations; consult the standard itself for compliance.

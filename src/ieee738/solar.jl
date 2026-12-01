@@ -214,36 +214,3 @@ function solar_heat_gain(; absorptivity, heat_intensity, incidence_angle, diamet
     A′ = ustrip(u"m", diameter)
     return max(α * Qse * sind(θ) * A′, 0) * u"W/m"
 end
-
-"""
-    sun_position(sun)
-
-Solar altitude ``H_c`` and azimuth ``Z_c`` as a NamedTuple `(; altitude, azimuth)`, in
-degrees.
-
-For [`IEEE738Sun`](@ref) this follows Eqs. (25)–(29). For [`SolarPositionSun`](@ref) it
-uses SolarPosition.jl and requires `using SolarPosition`. In both cases altitude is
-limited to a minimum of 0° at night, as Eq. (25) specifies.
-"""
-function sun_position(sun::IEEE738Sun)
-    δ = solar_declination(sun.day_of_year)
-    ω = hour_angle(sun.solar_time)
-    return (
-        altitude = solar_altitude(; latitude = sun.latitude, declination = δ, hour_angle = ω),
-        azimuth = solar_azimuth(; latitude = sun.latitude, declination = δ, hour_angle = ω),
-    )
-end
-
-function sun_position(sun::SolarPositionSun)
-    if isempty(methods(solarposition_altitude_azimuth))
-        throw(ArgumentError("SolarPositionSun requires SolarPosition.jl: run `using SolarPosition`"))
-    end
-    return solarposition_altitude_azimuth(sun)
-end
-
-"""
-    solarposition_altitude_azimuth(sun::SolarPositionSun)
-
-Defined by the SolarPosition.jl package extension.
-"""
-function solarposition_altitude_azimuth end

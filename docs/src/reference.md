@@ -1,9 +1,16 @@
 # Reference
 
-Organized by section of IEEE 738-2023. Exported names are listed first in each section;
-the rest are public but not exported, so call them as `IEEE738.name`.
+Exported names first; the rest are public but not exported, so call them with their
+module prefix.
 
 ```@docs
+ConductorRating
+```
+
+## Methods
+
+```@docs
+RatingMethod
 IEEE738
 ```
 
@@ -11,67 +18,83 @@ IEEE738
 
 ```@docs
 Conductor
-OverheadLine
+Span
+spans_from_points
 Weather
-IEEE738Sun
-SolarPositionSun
-IEEE738.AbstractSun
+SolarTime
+UTCTime
 ```
 
-## Steady state (§4.1, §4.4.1)
+## Main functions
+
+Every method implements these.
 
 ```@docs
 steady_state_rating
 steady_state_temperature
 heat_balance
+conductor_resistance
+sun_position
+ConductorRating.solar_heat_gain
 ```
 
-## Convective heat loss (§4.4.3)
+## Span geometry
 
 ```@docs
-IEEE738.convective_heat_loss
-IEEE738.natural_convection
-IEEE738.forced_convection_low_reynolds
-IEEE738.forced_convection_high_reynolds
-IEEE738.reynolds_number
-IEEE738.wind_direction_factor
-wind_conductor_angle
+ConductorRating.span_azimuth
+ConductorRating.span_midpoint
+ConductorRating.wind_conductor_angle
+```
+
+## IEEE 738 equations
+
+```@docs
+ConductorRating.IEEE738Equations
+```
+
+### Convective heat loss (§4.4.3)
+
+```@docs
+ConductorRating.IEEE738Equations.convective_heat_loss
+ConductorRating.IEEE738Equations.natural_convection
+ConductorRating.IEEE738Equations.forced_convection_low_reynolds
+ConductorRating.IEEE738Equations.forced_convection_high_reynolds
+ConductorRating.IEEE738Equations.reynolds_number
+ConductorRating.IEEE738Equations.wind_direction_factor
 ```
 
 ### Air properties (§4.4.3.4–4.4.3.7)
 
 ```@docs
-IEEE738.film_temperature
-IEEE738.air_viscosity
-IEEE738.air_density
-IEEE738.air_thermal_conductivity
+ConductorRating.IEEE738Equations.film_temperature
+ConductorRating.IEEE738Equations.air_viscosity
+ConductorRating.IEEE738Equations.air_density
+ConductorRating.IEEE738Equations.air_thermal_conductivity
 ```
 
-## Radiated heat loss (§4.4.4)
+### Radiated heat loss (§4.4.4)
 
 ```@docs
-IEEE738.radiated_heat_loss
+ConductorRating.IEEE738Equations.radiated_heat_loss
 ```
 
-## Solar heat gain (§4.4.5)
+### Solar heat gain (§4.4.5)
 
 ```@docs
-sun_position
-IEEE738.solar_heat_gain
-IEEE738.solar_incidence_angle
-IEEE738.solar_altitude
-IEEE738.hour_angle
-IEEE738.solar_declination
-IEEE738.solar_azimuth
-IEEE738.solar_azimuth_variable
-IEEE738.solar_azimuth_constant
-IEEE738.solar_heat_intensity
-IEEE738.solar_elevation_factor
+ConductorRating.IEEE738Equations.solar_heat_gain
+ConductorRating.IEEE738Equations.solar_incidence_angle
+ConductorRating.IEEE738Equations.solar_altitude
+ConductorRating.IEEE738Equations.hour_angle
+ConductorRating.IEEE738Equations.solar_declination
+ConductorRating.IEEE738Equations.solar_azimuth
+ConductorRating.IEEE738Equations.solar_azimuth_variable
+ConductorRating.IEEE738Equations.solar_azimuth_constant
+ConductorRating.IEEE738Equations.solar_heat_intensity
+ConductorRating.IEEE738Equations.solar_elevation_factor
 ```
 
-## Conductor resistance (§4.4.6)
+### Conductor resistance (§4.4.6)
 
 ```@docs
-conductor_resistance
-IEEE738.interpolated_resistance
+ConductorRating.IEEE738Equations.interpolated_resistance
 ```

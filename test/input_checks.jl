@@ -20,61 +20,72 @@ resistance = (25u"°C" => 7.283e-5u"Ω/m", 75u"°C" => 8.688e-5u"Ω/m")
     @test_throws UndefKeywordError Conductor(; diameter = 28.14u"mm", resistance)
 end
 
-@testset "OverheadLine and Weather" begin
-    @test_throws ArgumentError OverheadLine(conductor = DRAKE, azimuth = 90, elevation = 0u"m")
-    @test_throws ArgumentError OverheadLine(conductor = DRAKE, azimuth = 90u"°", elevation = 0)
-    @test_throws ArgumentError OverheadLine(conductor = "Drake", azimuth = 90u"°",
-                                            elevation = 0u"m")
-
-    # A plain number would be read as radians.
-    @test_throws ArgumentError Weather(air_temperature = 40u"°C", wind_speed = 0.61u"m/s",
-                                       wind_angle = 90)
-    @test_throws DomainError Weather(air_temperature = 40u"°C", wind_speed = 0.61u"m/s",
-                                     wind_angle = 120u"°")
-    @test_throws DomainError Weather(air_temperature = 40u"°C", wind_speed = -1u"m/s",
-                                     wind_angle = 90u"°")
-    @test_throws ArgumentError Weather(air_temperature = 40, wind_speed = 0.61u"m/s",
-                                       wind_angle = 90u"°")
+@testset "Span" begin
+    start = (latitude = 30u"°", longitude = 0u"°")
+    stop = (latitude = 30u"°", longitude = 0.003u"°")
+    # Exactly one of: endpoints, or azimuth and latitude.
+    @test_throws ArgumentError Span(conductor = DRAKE, elevation = 0u"m")
+    @test_throws ArgumentError Span(; conductor = DRAKE, start, stop, azimuth = 90u"°",
+                                    latitude = 30u"°", elevation = 0u"m")
+    @test_throws ArgumentError Span(; conductor = DRAKE, start, elevation = 0u"m")
+    @test_throws ArgumentError Span(conductor = DRAKE, azimuth = 90u"°", elevation = 0u"m")
+    @test_throws ArgumentError Span(; conductor = DRAKE, start, stop = start, elevation = 0u"m")
+    # Endpoints are 2D and carry angle units.
+    @test_throws ArgumentError Span(; conductor = DRAKE, start = (30, 0), stop,
+                                    elevation = 0u"m")
+    @test_throws ArgumentError Span(; conductor = DRAKE, start = (start..., elevation = 10u"m"),
+                                    stop, elevation = 0u"m")
+    @test_throws ArgumentError Span(conductor = DRAKE, azimuth = 90, latitude = 30u"°",
+                                    elevation = 0u"m")
+    @test_throws DomainError Span(conductor = DRAKE, azimuth = 400u"°", latitude = 30u"°",
+                                  elevation = 0u"m")
+    @test_throws DomainError Span(conductor = DRAKE, azimuth = 90u"°", latitude = 95u"°",
+                                  elevation = 0u"m")
+    @test_throws ArgumentError Span(conductor = DRAKE, azimuth = 90u"°", latitude = 30u"°",
+                                    elevation = 500)
+    @test_throws ArgumentError Span(conductor = "Drake", azimuth = 90u"°", latitude = 30u"°",
+                                    elevation = 0u"m")
 end
 
-@testset "Sun" begin
-    @test_throws ArgumentError IEEE738Sun(latitude = 30u"°", day_of_year = 161,
-                                          solar_time = 11u"hr", atmosphere = :urban)
-    @test_throws DomainError IEEE738Sun(latitude = 30u"°", day_of_year = 400,
-                                        solar_time = 11u"hr")
-    @test_throws DomainError IEEE738Sun(latitude = 30u"°", day_of_year = 161.0,
-                                        solar_time = 11u"hr")
-    @test_throws Unitful.DimensionError IEEE738Sun(latitude = 30u"°", day_of_year = 161,
-                                                   solar_time = 11)
-    @test_throws DomainError IEEE738Sun(latitude = 30u"°", day_of_year = 161,
-                                        solar_time = 24u"hr")
-    @test_throws DomainError IEEE738Sun(latitude = 95u"°", day_of_year = 161,
-                                        solar_time = 11u"hr")
-    @test_throws DomainError IEEE738Sun(latitude = 30u"°", day_of_year = 161,
-                                        solar_time = 11u"hr", irradiance_factor = -0.5)
-    @test_throws ArgumentError SolarPositionSun(utc_datetime = "2023-06-10T11:00",
-                                                latitude = 30u"°", longitude = 0u"°")
+@testset "Weather" begin
+    # A plain number would be read as radians.
+    @test_throws ArgumentError Weather(air_temperature = 40u"°C", wind_speed = 0.61u"m/s",
+                                       wind_direction = 90)
+    @test_throws DomainError Weather(air_temperature = 40u"°C", wind_speed = 0.61u"m/s",
+                                     wind_direction = 400u"°")
+    @test_throws DomainError Weather(air_temperature = 40u"°C", wind_speed = -1u"m/s",
+                                     wind_direction = 90u"°")
+    @test_throws ArgumentError Weather(air_temperature = 40, wind_speed = 0.61u"m/s",
+                                       wind_direction = 90u"°")
+end
+
+@testset "Time and method" begin
+    @test_throws DomainError SolarTime(day_of_year = 400, solar_time = 11u"hr")
+    @test_throws DomainError SolarTime(day_of_year = 161.0, solar_time = 11u"hr")
+    @test_throws Unitful.DimensionError SolarTime(day_of_year = 161, solar_time = 11)
+    @test_throws DomainError SolarTime(day_of_year = 161, solar_time = 24u"hr")
+    @test_throws ArgumentError UTCTime("2023-06-10T11:00")
+
+    @test_throws ArgumentError IEEE738(atmosphere = :urban)
+    @test_throws DomainError IEEE738(irradiance_factor = -0.5)
 end
 
 @testset "Equations" begin
     # Above 100 °C, §4.4.6 interpolates to R(200 °C), which DRAKE does not have.
-    @test_throws ArgumentError conductor_resistance(DRAKE, 120u"°C")
+    @test_throws ArgumentError conductor_resistance(IEEE738(), DRAKE, 120u"°C")
 
-    @test_throws DomainError I7.natural_convection(air_density = 1.029u"kg/m^3",
+    # A resistance entered in the wrong unit makes the interpolation negative.
+    bad = Conductor(diameter = 28.14u"mm", emissivity = 0.8, absorptivity = 0.8,
+                    resistance = (25u"°C" => 72.83u"Ω/km", 75u"°C" => 8.688e-5u"Ω/m"))
+    @test_throws DomainError conductor_resistance(IEEE738(), bad, 100u"°C")
+
+    @test_throws DomainError E.natural_convection(air_density = 1.029u"kg/m^3",
         diameter = 28.14u"mm", surface_temperature = 30u"°C", air_temperature = 40u"°C")
-    @test_throws Unitful.DimensionError I7.reynolds_number(diameter = 0.02814,
+    @test_throws Unitful.DimensionError E.reynolds_number(diameter = 0.02814,
         air_density = 1.029u"kg/m^3", wind_speed = 0.61u"m/s",
         air_viscosity = 2.043e-5u"kg/(m*s)")
 
     # At 41 °C in sun, solar heating exceeds cooling: there is no rating.
-    @test_throws DomainError steady_state_rating(DRAKE_LINE, EXAMPLE_WEATHER, EXAMPLE_SUN,
-                                                 41u"°C")
-end
-
-@testset "Resistance data" begin
-    # A resistance entered in the wrong unit (Ω/km value given as Ω/m scale) makes the
-    # interpolation negative.
-    bad = Conductor(diameter = 28.14u"mm", emissivity = 0.8, absorptivity = 0.8,
-                    resistance = (25u"°C" => 72.83u"Ω/km", 75u"°C" => 8.688e-5u"Ω/m"))
-    @test_throws DomainError conductor_resistance(bad, 100u"°C")
+    @test_throws DomainError steady_state_rating(IEEE738(), DRAKE_SPAN, EXAMPLE_WEATHER,
+                                                 EXAMPLE_TIME, 41u"°C")
 end
