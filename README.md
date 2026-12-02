@@ -9,11 +9,46 @@
 [![Build Status](https://github.com/dmoored4/ConductorRating.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/dmoored4/ConductorRating.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
-Thermal ratings of bare overhead conductors in Julia. The calculation method is always
-given explicitly; `IEEE738()` implements IEEE Std 738-2023, *IEEE Standard for
-Calculating the Current-Temperature Relationship of Bare Overhead Conductors*. Every
-function cites the section and equation number it implements, and inputs are
-[Unitful](https://github.com/PainterQubits/Unitful.jl) quantities in any compatible unit.
+ConductorRating.jl computes the thermal rating (ampacity) of bare overhead conductors:
+the steady current at which a conductor reaches its maximum allowable temperature under
+given weather, sun position and location. It also computes the steady-state temperature
+of a conductor carrying a given current.
+
+In steady state, the heat a conductor gains from its current and from the sun equals the
+heat it loses by convection and radiation. IEEE 738-2023 §4.4.1 gives this heat balance
+per unit length (Eq. 1) and the current that satisfies it (Eq. 2):
+
+```math
+q_c + q_r = q_s + I^2 R(T_{avg}) \tag{1}
+```
+
+```math
+I = \sqrt{\frac{q_c + q_r - q_s}{R(T_{avg})}} \tag{2}
+```
+
+| Term | Description | Depends on |
+|:--|:--|:--|
+| $I$ | conductor current (A) | output of Eq. (2); input when solving for temperature |
+| $q_c$ | convective heat loss (W/m) | wind speed and direction, air temperature, elevation, diameter, conductor temperature |
+| $q_r$ | radiated heat loss (W/m) | conductor and air temperature, diameter, emissivity |
+| $q_s$ | solar heat gain (W/m) | sun position (date, time, location), line azimuth, elevation, diameter, absorptivity |
+| $R(T_{avg})$ | AC resistance per unit length at the average conductor temperature (Ω/m) | resistance at two reference temperatures, conductor temperature |
+
+For a rating, the surface and average conductor temperatures are both set to the
+maximum allowable temperature, and Eq. (2) gives the current (`steady_state_rating`).
+For a given current, Eq. (1) is solved for the temperature (`steady_state_temperature`,
+§4.1.2). `heat_balance` returns the four terms.
+
+The maximum allowable conductor temperature is an input; this package doesn't compute
+it. It is set by the line's design, usually by the sag at which the conductor reaches its
+minimum clearance to ground. The rating is sensitive to it: under the conditions of the
+standard's worked example, Drake ACSR is rated 1025 A at 100 °C and 726 A at 75 °C.
+
+The calculation method is always given explicitly; `IEEE738()` implements IEEE Std
+738-2023, *IEEE Standard for Calculating the Current-Temperature Relationship of Bare
+Overhead Conductors*. Every function cites the section and equation number it
+implements, and inputs are [Unitful](https://github.com/PainterQubits/Unitful.jl)
+quantities in any compatible unit.
 
 ## Installation
 
@@ -61,10 +96,10 @@ To locate the sun from a UTC date and time instead of solar time, load
 Elevation above sea level changes air density and solar intensity, and so the rating.
 Line data is usually 2D, so a span without an `elevation` uses 500 m and warns once per
 session. That makes ratings 1–2% low for spans near sea level and 4–8% high at 2500 m.
-Give each span the highest ground elevation along it when you can; a value to the
-nearest 100 m is enough. Or look it up from the coordinates with
-`elevation = GMTED2010(statistic = :median)`: USGS terrain data on a 2′ grid, with `:min`,
-`:mean`, `:median` and `:max` per cell, downloaded the first time each is used. See the
+Give each span the highest ground elevation along it where known; the nearest 100 m is
+enough. Alternatively, `elevation = GMTED2010(statistic = :median)` looks it up from the
+coordinates in USGS terrain data on a 2′ grid, with `:min`, `:mean`, `:median` and `:max`
+per cell, each downloaded on first use. See the
 [Elevation](https://dmoored4.github.io/ConductorRating.jl/dev/elevation/) page.
 
 ## Validation

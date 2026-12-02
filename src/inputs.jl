@@ -62,8 +62,8 @@ end
 
 """
 Elevation used when a [`Span`](@ref) is given none. Most line data (e.g. OpenStreetMap)
-is 2D, so this is a middle-of-the-road guess; the documentation's Elevation page gives
-the size of the error.
+is 2D, so this is a mid-range value; the documentation's Elevation page gives the size
+of the error.
 """
 const DEFAULT_ELEVATION = 500u"m"
 
