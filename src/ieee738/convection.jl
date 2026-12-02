@@ -65,7 +65,7 @@ end
                                    air_temperature)
 
 Forced convection heat loss per unit length, ``q_{c1}``. This fit is correct at low wind
-speeds and underestimates at high ones (§4.4.3.2).
+speeds and underestimates heat loss at high ones (§4.4.3.2).
 
 IEEE 738-2023 §4.4.3.2, Eq. (9):
 
@@ -91,7 +91,7 @@ end
                                     air_temperature)
 
 Forced convection heat loss per unit length, ``q_{c2}``. This fit is correct at high wind
-speeds and underestimates at low ones (§4.4.3.2).
+speeds and underestimates heat loss at low ones (§4.4.3.2).
 
 IEEE 738-2023 §4.4.3.2, Eq. (10):
 
