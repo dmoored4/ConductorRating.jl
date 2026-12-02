@@ -33,6 +33,7 @@ Every method implements these.
 ```@docs
 steady_state_rating
 steady_state_temperature
+transient_temperature
 heat_balance
 conductor_resistance
 sun_position
@@ -99,4 +100,12 @@ ConductorRating.IEEE738Equations.solar_elevation_factor
 
 ```@docs
 ConductorRating.IEEE738Equations.interpolated_resistance
+```
+
+### Non-steady-state heat balance (§4.4.2) and heat capacity (§4.4.7)
+
+```@docs
+ConductorRating.IEEE738Equations.temperature_change
+ConductorRating.IEEE738Equations.temperature_rate
+ConductorRating.IEEE738Equations.heat_capacity
 ```

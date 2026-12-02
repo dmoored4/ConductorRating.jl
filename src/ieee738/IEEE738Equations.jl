@@ -18,5 +18,6 @@ include("convection.jl")
 include("radiation.jl")
 include("solar.jl")
 include("resistance.jl")
+include("transient.jl")
 
 end

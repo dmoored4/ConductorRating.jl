@@ -11,8 +11,9 @@
 
 ConductorRating.jl computes the thermal rating (ampacity) of bare overhead conductors:
 the steady current at which a conductor reaches its maximum allowable temperature under
-given weather, sun position and location. It also computes the steady-state temperature
-of a conductor carrying a given current.
+given weather, sun position and location. It also computes the temperature of a
+conductor carrying a given current, in steady state or as current and weather change over
+time.
 
 In steady state, the heat a conductor gains from its current and from the sun equals the
 heat it loses by convection and radiation. IEEE 738-2023 §4.4.1 gives this heat balance
@@ -38,6 +39,10 @@ For a rating, the surface and average conductor temperatures are both set to the
 maximum allowable temperature, and Eq. (2) gives the current (`steady_state_rating`).
 For a given current, Eq. (1) is solved for the temperature (`steady_state_temperature`,
 §4.1.2). `heat_balance` returns the four terms.
+
+When current or weather changes over time, `transient_temperature` adds the heat stored
+in the conductor (§4.4.2, Eq. 3) and steps the temperature forward in steps of 10 s or
+less (§4.2.1, §4.3). Call it once per sample of a time series of current and weather.
 
 The maximum allowable conductor temperature is an input; this package doesn't compute
 it. It is set by the line's design, usually by the sag at which the conductor reaches its
@@ -160,7 +165,6 @@ documentation recomputes this table on every docs build and explains each column
 ## Potential development
 
 - CIGRE TB 601 as a second method, `CIGRE601()`.
-- Transient and dynamic cases (IEEE 738 §4.2, §4.3).
 - Measured solar irradiance, as a raw value or as global horizontal irradiance.
 - Span elevation from 3D line strings and from user-supplied terrain maps.
 - Radial temperature gradient (Annex C) and covered conductors (Annex F).

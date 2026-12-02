@@ -18,6 +18,15 @@ resistance = (25u"°C" => 7.283e-5u"Ω/m", 75u"°C" => 8.688e-5u"Ω/m")
                                          absorptivity = 0.8,
                                          resistance = (25 => 7.283e-5u"Ω/m",))
     @test_throws UndefKeywordError Conductor(; diameter = 28.14u"mm", resistance)
+    @test_throws ArgumentError Conductor(; diameter = 28.14u"mm", emissivity = 0.8,
+                                         absorptivity = 0.8, resistance,
+                                         heat_capacity = 1310)
+    @test_throws ArgumentError Conductor(; diameter = 28.14u"mm", emissivity = 0.8,
+                                         absorptivity = 0.8, resistance,
+                                         heat_capacity = 955u"J/(kg*K)")
+    @test_throws DomainError Conductor(; diameter = 28.14u"mm", emissivity = 0.8,
+                                       absorptivity = 0.8, resistance,
+                                       heat_capacity = -1310u"J/(m*K)")
 end
 
 @testset "Span" begin
@@ -88,4 +97,26 @@ end
     # At 41 °C in sun, solar heating exceeds cooling: there is no rating.
     @test_throws DomainError steady_state_rating(IEEE738(), DRAKE_SPAN, EXAMPLE_WEATHER,
                                                  EXAMPLE_TIME, 41u"°C")
+end
+
+@testset "Transient temperature" begin
+    transient(span, current, initial_temperature, duration; kwargs...) =
+        transient_temperature(IEEE738(), span, EXAMPLE_WEATHER, EXAMPLE_TIME, current,
+                              initial_temperature, duration; kwargs...)
+    # DRAKE has no heat capacity.
+    @test_throws ArgumentError transient(DRAKE_SPAN, 1200u"A", 100u"°C", 10u"s")
+    # §4.2.1: time steps of 10 s or less.
+    @test_throws DomainError transient(TRANSIENT_SPAN, 1200u"A", 100u"°C", 60u"s";
+                                       time_step = 60u"s")
+    @test_throws DomainError transient(TRANSIENT_SPAN, 1200u"A", 100u"°C", 60u"s";
+                                       time_step = 0u"s")
+    @test_throws DomainError transient(TRANSIENT_SPAN, 1200u"A", 100u"°C", -10u"s")
+    @test_throws DomainError transient(TRANSIENT_SPAN, -1200u"A", 100u"°C", 10u"s")
+    @test_throws Unitful.DimensionError transient(TRANSIENT_SPAN, 1200u"A", 100, 10u"s")
+    @test_throws Unitful.DimensionError transient(TRANSIENT_SPAN, 1200u"A", 100u"°C", 10)
+    # The heat loss equations need the conductor at least as warm as the air (40 °C).
+    @test_throws DomainError transient(TRANSIENT_SPAN, 0u"A", 30u"°C", 10u"s")
+
+    @test_throws ArgumentError E.heat_capacity(())
+    @test_throws Unitful.DimensionError E.heat_capacity((955u"J/(kg*K)" => 1.116u"kg/m",))
 end
