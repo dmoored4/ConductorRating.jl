@@ -1,10 +1,46 @@
 # ConductorRating.jl
 
-Thermal ratings of bare overhead conductors. The calculation method is always given
-explicitly. [`IEEE738`](@ref) implements IEEE Std 738-2023, *IEEE Standard for
-Calculating the Current-Temperature Relationship of Bare Overhead Conductors*; every
-function cites the section and equation number it implements, and the
-[Validation](@ref) page compares results with the standard's worked example.
+ConductorRating.jl computes the thermal rating (ampacity) of bare overhead conductors:
+the steady current at which a conductor reaches its maximum allowable temperature under
+given weather, sun position and location. It also computes the steady-state temperature
+of a conductor carrying a given current.
+
+In steady state, the heat a conductor gains from its current and from the sun equals the
+heat it loses by convection and radiation. IEEE 738-2023 §4.4.1 gives this heat balance
+per unit length (Eq. 1) and the current that satisfies it (Eq. 2):
+
+```math
+q_c + q_r = q_s + I^2 R(T_{avg}) \tag{1}
+```
+
+```math
+I = \sqrt{\frac{q_c + q_r - q_s}{R(T_{avg})}} \tag{2}
+```
+
+| Term | Description | Depends on |
+|:--|:--|:--|
+| ``I`` | conductor current (A) | output of Eq. (2); input when solving for temperature |
+| ``q_c`` | convective heat loss (W/m) | wind speed and direction, air temperature, elevation, diameter, conductor temperature |
+| ``q_r`` | radiated heat loss (W/m) | conductor and air temperature, diameter, emissivity |
+| ``q_s`` | solar heat gain (W/m) | sun position (date, time, location), line azimuth, elevation, diameter, absorptivity |
+| ``R(T_{avg})`` | AC resistance per unit length at the average conductor temperature (Ω/m) | resistance at two reference temperatures, conductor temperature |
+
+For a rating, the surface and average conductor temperatures are both set to the
+maximum allowable temperature, and Eq. (2) gives the current
+([`steady_state_rating`](@ref)). For a given current, Eq. (1) is solved for the
+temperature ([`steady_state_temperature`](@ref), §4.1.2). [`heat_balance`](@ref)
+returns the four terms.
+
+The maximum allowable conductor temperature is an input; this package doesn't compute
+it. It is set by the line's design, usually by the sag at which the conductor reaches its
+minimum clearance to ground. The rating is sensitive to it: under the conditions of the
+standard's worked example, Drake ACSR is rated 1025 A at 100 °C and 726 A at 75 °C.
+
+The calculation method is always given explicitly. [`IEEE738`](@ref) implements IEEE Std
+738-2023, *IEEE Standard for Calculating the Current-Temperature Relationship of Bare
+Overhead Conductors*; every function cites the section and equation number it
+implements, and the [Validation](@ref) page compares results with the standard's worked
+example.
 
 ## Quick start
 
@@ -73,7 +109,7 @@ Weather can differ per span too: broadcast over a vector of weather with one ent
 span.
 
 Line data is usually 2D. A span without an `elevation` uses 500 m and warns once per
-session; see [Elevation](@ref) for what that costs in accuracy. To look elevation up from
+session; see [Elevation](@ref) for the resulting error. To look elevation up from
 the coordinates instead, pass `elevation = GMTED2010(statistic = :median)` (or `:min`,
 `:mean`, `:max`); see [`GMTED2010`](@ref).
 

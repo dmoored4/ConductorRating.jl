@@ -2,8 +2,9 @@
 
 IEEE 738 uses the conductor's elevation above sea level, ``H_e``, in two places: air
 density (Eq. 15), which sets convective cooling, and the solar elevation correction
-(Eq. 32). Higher up, the air is thinner and cools less, and the sun is stronger. Both
-lower the rating, so assuming too low an elevation overstates it.
+(Eq. 32). At higher elevation the air is less dense and cools the conductor less, and
+solar intensity is higher. Both lower the rating, so an elevation that is too low
+overstates it.
 
 The standard asks for the highest elevation along the line (§4.4.3.6, §4.4.5.6). This
 package applies that rule per span: give each [`Span`](@ref) the highest ground elevation
@@ -13,11 +14,11 @@ elevations, with different weather, can each be the limiting one.
 ## Lines without elevation data
 
 Line data such as OpenStreetMap line strings is usually 2D. A span without an `elevation`
-uses **500 m**, a middle-of-the-road guess, and prints a warning once per session.
+uses 500 m, a mid-range value, and prints a warning once per session.
 
-The error this makes depends on the span's actual elevation. Positive means the default
-overstates the rating. Drake ACSR at 100 °C, wind perpendicular to the span, latitude
-39° N on July 19, computed when these docs are built:
+The resulting error depends on the span's actual elevation. The table gives it for Drake
+ACSR at 100 °C, wind perpendicular to the span, latitude 39° N on July 19, computed when
+these docs are built. Positive values mean the default overstates the rating.
 
 ```@setup elevation
 using ConductorRating, Unitful, Markdown
@@ -62,10 +63,10 @@ table = header * join(rows, "\n")
 Markdown.parse(table) # hide
 ```
 
-So the default understates ratings by 1–2% for spans near sea level and overstates them
-by 4–8% at 2500 m. Wind matters far more: in the same conditions, 5 m/s instead of
-0.61 m/s raises the rating by about 70%. But an elevation error is a bias that applies to
-every hour of a study, so it is worth removing when you can.
+The default understates ratings by 1–2% near sea level and overstates them by 4–8% at
+2500 m. Wind has a larger effect: in the same conditions, 5 m/s instead of 0.61 m/s
+raises the rating by about 70%. An elevation error, however, is a bias that applies to
+every hour of a study, so it should be corrected where possible.
 
 ## Giving a better value
 
@@ -97,8 +98,8 @@ spans = spans_from_points(conductor = drake, points = points, elevation = terrai
   spans lie in one or two cells. A span given by `azimuth` needs `longitude` and gets
   its cell's value.
 - **Resolution.** A cell is 3.7 km north–south and 3.7 km × cos(latitude) east–west,
-  e.g. 3.7 × 2.8 km at 40°. In flat country the statistics agree to within metres; in
-  mountains they can differ by hundreds of metres, which `:min` and `:max` show.
+  e.g. 3.7 × 2.8 km at 40°. In flat terrain the statistics agree to within metres; in
+  mountains they can differ by hundreds of metres.
 - **Coverage.** 56° S to 84° N; give the elevation directly outside it. The sea is 0 m,
   so a cell on a coast mixes land and sea, which lowers its minimum, mean and median.
   GMTED2010's median and maximum products leave out Greenland, so `:min`, `:median` and
@@ -119,5 +120,5 @@ spans = spans_from_points(conductor = drake, points = points, elevation = terrai
   elevation data 2010 (GMTED2010)*, U.S. Geological Survey Open-File Report 2011-1073;
   public domain. Each 2′ cell combines the 16 30″ cells in it: the lowest value in any
   of the four products, the mean of the means, the median of the medians, or the
-  highest value in any of the four products. The script that builds the grids is `data/elevation/build.jl` in
-  the repository.
+  highest value in any of the four products. The grids are built by
+  `data/elevation/build.jl` in the repository.
