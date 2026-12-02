@@ -1,0 +1,236 @@
+# Conductor data
+
+Power system test cases and capacity-expansion models usually give each line a fixed
+rating in MVA, such as `rate_a` in a MATPOWER case. That rating is largely the thermal
+rating of the line's conductors under assumed weather. ConductorRating.jl computes it from
+the conductor and the weather, so a model can use ratings that change with air
+temperature, wind and sun. This page gives the conductor data needed when a line's voltage
+is the only detail known.
+
+## Background
+
+- **Thermal rating.** The current at which a conductor reaches its maximum allowable
+  temperature under given weather; see the heat balance on the [home page](index.md).
+- **From current to MVA.** A three-phase circuit at line-to-line voltage ``V``, with ``n``
+  conductors per phase each rated ``I``, carries ``\sqrt{3} \, V n I``.
+- **Bundles.** Lines at 345 kV and above usually have two or more conductors per phase,
+  to limit corona. These bundles carry more aluminum than the thermal rating alone would
+  need [9, §2.4.1.1].
+- **Other limits.** A line's rating is the lowest rating of the equipment in series with
+  it: conductors, terminal equipment, relays and so on [11]. Lines longer than about
+  30–50 miles are usually limited by voltage drop and stability rather than conductor
+  temperature [9, §2.4.1.1]. The thermal rating is therefore an upper bound on a line's
+  rating.
+- **Further reading.** Idaho National Laboratory's *Advanced Conductor Scan Report* [9],
+  §2.2–2.4, and Wikipedia's articles on
+  [overhead power lines](https://en.wikipedia.org/wiki/Overhead_power_line) and
+  [ACSR](https://en.wikipedia.org/wiki/Aluminium-conductor_steel-reinforced_cable).
+
+## Europe
+
+[PyPSA-Eur](https://pypsa-eur.readthedocs.io/) assigns a standard line type to each
+voltage level, using the standard types of PyPSA and
+[pandapower](https://pandapower.readthedocs.io/en/stable/std_types/basic.html). These give
+each conductor's cross-section (e.g. 243-AL1/39-ST1A) and 50 Hz resistance. The outside
+diameter that IEEE 738 also needs is in EN 50182 or a manufacturer's data sheet.
+
+## United States
+
+!!! warning "Not verified"
+    The configurations below are examples found in public planning documents. They are
+    not verified for any particular line and are offered only as a point of reference.
+    Use the line owner's data where available.
+
+### Conductors by voltage
+
+| kV | Conductor | Per phase | Example | Source |
+|--:|:--|--:|:--|:--|
+| 69 | 795 kcmil 26/7 ACSR "Drake" | 1 | East Hartford–Murch 69 kV, two spans at a new station | [1] |
+| 69 | 1033.5 kcmil ACSR "Curlew" | 1 | Kenzie Creek–Stone Lake 69 kV, two spans at a new station | [1] |
+| 115 | 795 kcmil 26/7 ACSR "Drake" | 1 | New Williams Grove–Allen 115 kV line | [2] |
+| 138 | 477 kcmil 26/7 ACSR "Hawk" | 1 | Existing Mottv–E Elkhart and Corey–Mottv 138 kV lines | [1] |
+| 138 | 795 kcmil 26/7 ACSR "Drake" | 1 | Tie-in to Desoto–Jay 138 kV; reconductoring Harrison–Zuber 138 kV ("795 ACSR or equivalent") | [1] |
+| 230 | 1033.5 kcmil 54/7 ACSR "Curlew" | 1 | Existing Juniata–Cumberland 230 kV line | [2] |
+| 345 | 954 kcmil 54/7 ACSR "Cardinal" | 2 | Lemon Lake–IN Border 345 kV, and other proposed 345 kV lines | [3], [4] |
+| 500 | 1780 kcmil ACSR "Chukar" | 3 | New Black Oak–Woodside and Woodside–Goose Creek 500 kV lines | [5] |
+| 765 | 795 kcmil 45/7 ACSR ("Tern") | 6 | Kammer–502 Junction, converted from 500 kV to 765 kV | [6] |
+
+The 69 kV examples are short station connections rather than line sections. Code words in
+parentheses are not in the source and are taken from the data sheet's size and stranding.
+PJM's operator training material lists typical conductors per phase as 1 at 230 kV, 1 or 2
+at 345 kV, 1 to 3 at 500 kV, and 3 or 4 at 765 kV [7]; the 765 kV example above uses 6.
+
+### Conductor properties
+
+From the General Cable (Prysmian) TransPowr ACSR data sheet [8]: outside diameter and
+60 Hz AC resistance, which for one- and three-layer designs approximates the magnetic core
+effect.
+
+| Code word | Size and stranding | Outside diameter (in) | AC resistance at 25 °C (Ω/1000 ft) | AC resistance at 75 °C (Ω/1000 ft) | Ampacity at 75 °C (A) |
+|:--|:--|--:|--:|--:|--:|
+| Hawk | 477 kcmil 26/7 | 0.858 | 0.0363 | 0.0434 | 660 |
+| Drake | 795 kcmil 26/7 | 1.108 | 0.0219 | 0.0262 | 910 |
+| Tern | 795 kcmil 45/7 | 1.063 | 0.0226 | 0.0278 | 870 |
+| Cardinal | 954 kcmil 54/7 | 1.196 | 0.0187 | 0.0230 | 990 |
+| Curlew | 1033.5 kcmil 54/7 | 1.245 | 0.0173 | 0.0213 | 1040 |
+| Chukar | 1780 kcmil 84/19 | 1.602 | 0.0106 | 0.0125 | 1455 |
+
+Resistance at 25 °C and 75 °C covers ratings up to 100 °C; above that, IEEE 738 needs the
+resistance at 200 °C (§4.4.6).
+
+### In Julia
+
+The conductors, a configuration for each voltage, and the thermal rating of one circuit:
+
+```@example conductors
+using ConductorRating, Unitful
+
+# Surface condition: 0.5 is the data sheet's basis; see "Emissivity and absorptivity".
+ε, α = 0.5, 0.5
+
+# Outside diameter in inches and AC resistance in Ω/1000 ft, from the data sheet [8].
+acsr(diameter, r25, r75) = Conductor(
+    diameter = diameter * u"inch",
+    emissivity = ε,
+    absorptivity = α,
+    resistance = (25u"°C" => r25 * u"Ω" / 1000u"ft", 75u"°C" => r75 * u"Ω" / 1000u"ft"),
+)
+hawk = acsr(0.858, 0.0363, 0.0434)
+drake = acsr(1.108, 0.0219, 0.0262)
+tern = acsr(1.063, 0.0226, 0.0278)
+cardinal = acsr(1.196, 0.0187, 0.0230)
+curlew = acsr(1.245, 0.0173, 0.0213)
+chukar = acsr(1.602, 0.0106, 0.0125)
+
+# kV => (conductor, conductors per phase); one choice per voltage from the table above.
+configurations = Dict(69 => (drake, 1), 115 => (drake, 1), 138 => (drake, 1),
+                      230 => (curlew, 1), 345 => (cardinal, 2), 500 => (chukar, 3),
+                      765 => (tern, 6))
+
+# Thermal rating of one three-phase circuit in MVA. The wind is perpendicular to a line
+# with azimuth 90° when `wind_direction` is 0°.
+function circuit_rating(kV, weather, time; latitude, elevation, azimuth = 90u"°",
+                        temperature = 75u"°C")
+    conductor, n = configurations[kV]
+    span = Span(; conductor, azimuth, latitude, elevation)
+    I = steady_state_rating(IEEE738(), span, weather, time, temperature)
+    return ustrip(u"MV*A", sqrt(3) * kV * u"kV" * n * I)
+end
+
+summer_afternoon = Weather(air_temperature = 35u"°C", wind_speed = 0.61u"m/s",
+                          wind_direction = 0u"°")
+time = SolarTime(day_of_year = 200, solar_time = 14u"hr")
+circuit_rating(345, summer_afternoon, time; latitude = 40u"°", elevation = 300u"m")
+```
+
+### Ratings by voltage
+
+Each configuration under the conditions behind the data sheet's ampacity column: conductor
+at 75 °C, 25 °C air, 2 ft/s wind perpendicular to the line, ε = α = 0.5, latitude 30° N,
+sea level, clear atmosphere, noon (taken as solar noon) on July 1 [8, note 4]. Under these
+conditions the package reproduces the data sheet's ampacities to within 0.3%. Computed
+when these docs are built.
+
+```@setup conductors
+using Markdown
+
+sheet_weather = Weather(air_temperature = 25u"°C", wind_speed = 2u"ft/s",
+                        wind_direction = 0u"°")
+sheet_time = SolarTime(day_of_year = 182, solar_time = 12u"hr")
+per_conductor(conductor) = ustrip(u"A", steady_state_rating(IEEE738(),
+    Span(; conductor, azimuth = 90u"°", latitude = 30u"°", elevation = 0u"m"),
+    sheet_weather, sheet_time, 75u"°C"))
+
+rows = [  # kV, configuration, conductor, per phase, data sheet ampacity [8]
+    (69, "795 Drake", drake, 1, 910),
+    (69, "1033.5 Curlew", curlew, 1, 1040),
+    (115, "795 Drake", drake, 1, 910),
+    (138, "477 Hawk", hawk, 1, 660),
+    (138, "795 Drake", drake, 1, 910),
+    (230, "1033.5 Curlew", curlew, 1, 1040),
+    (345, "2 × 954 Cardinal", cardinal, 2, 990),
+    (500, "3 × 1780 Chukar", chukar, 3, 1455),
+    (765, "6 × 795 Tern", tern, 6, 870),
+]
+lines = map(rows) do (kV, name, conductor, n, sheet)
+    I = per_conductor(conductor)
+    mva = sqrt(3) * kV * n * I / 1000
+    "| $kV | $name | $sheet | $(round(I; digits = 1)) | $(round(Int, mva)) |"
+end
+header = "| kV | Configuration | Data sheet (A per conductor) | " *
+         "This package (A per conductor) | Circuit (MVA) |\n|--:|:--|--:|--:|--:|\n"
+table = header * join(lines, "\n")
+```
+
+```@example conductors
+Markdown.parse(table) # hide
+```
+
+### Choices left to the user
+
+- **Maximum allowable temperature.** 75 °C is Southwire's continuous rating for ACSR and
+  the basis of the data sheet's ampacities; 100 °C is Southwire's emergency rating [10].
+  The rating is sensitive to it: Drake in the IEEE 738 worked example is rated 1025 A at
+  100 °C and 726 A at 75 °C.
+- **Emissivity and absorptivity.** See below; 0.5 matches the data sheet.
+- **Location and wind angle.** Latitude sets the sun's position. Without line geometry,
+  choose a representative latitude, and an `azimuth` and `wind_direction` that give the
+  wind angle you want to assume. With coordinates, see
+  [Branches of spans](@ref).
+- **Elevation.** See [Elevation](@ref).
+- **Weather.** Hourly or seasonal air temperature and wind come from the user's weather
+  data; the package does not fetch it.
+
+### Emissivity and absorptivity
+
+- **What they are.** Emissivity ``ε`` is how well the conductor's surface radiates heat,
+  and absorptivity ``α`` the fraction of sunlight it absorbs; both run from 0 to 1. A
+  higher ``ε`` raises the rating and a higher ``α`` lowers it.
+- **Change over time.** New bare aluminum starts at 0.2 to 0.4, and both values rise as
+  the surface weathers, at a rate that depends on airborne particulates and line voltage.
+  The test data cited in IEEE 738 §5.4 do not support values above 0.6 for aged
+  conductors. Without measurements, ``α`` is taken equal to ``ε`` or up to 0.2 higher
+  (§5.5).
+- **Baselines.** The data sheet's ampacities use 0.5 for both [8]. North American practice
+  has used 0.5, or 0.7 to 0.9, and the IEEE 738 worked example uses 0.8 (§5.4). For ACSR
+  at 75 °C the choice moves the rating by about 6%; emissivity matters more at higher
+  conductor temperatures (§5.4).
+- **Coatings.** Ceramic coatings raise ``ε`` and lower ``α``: General Cable lists its E3X
+  coated conductor at ε = 0.9 and α = 0.2 [8]. In INL's comparison, 795 kcmil Drake ACSS
+  costs 108% of ACSR Drake and carries 174% of its continuous capacity; with E3X, 135%
+  and 199% [9, Table 2-1]. Robots can coat existing lines, including energized ones. The
+  manufacturer reports static ratings up to 25% higher, and INL describes the cost as
+  unknown but expected to be below that of reconductoring [9, §2.3.1.10].
+
+## References
+
+1. PJM, "Network Upgrades Status Update", Transmission Expansion Advisory Committee,
+   8 October 2025, AEP network upgrades n6263.3, n7017, n7018, n8071.2, n8513.2 and
+   n8703.0,
+   <https://www.pjm.com/-/media/DotCom/committees-groups/committees/teac/2025/20251008/20251008-item-03---network-upgrades-status-update.pdf>.
+2. PJM, RTEP proposal 2021-LTW1-386 (redacted), "Multi-Driver Project: Allen-Williams
+   Grove Greenfield Line & Reconductor",
+   <https://www.pjm.com/-/media/planning/rtep-dev/expan-plan-process/ferc-order-1000/rtep-proposal-windows/2020-2021-rtep-proposal-window-1-redacted/proposal-2021-ltw1-386-redacted.ashx>.
+3. PJM, RTEP proposal 2022-MDW1-91 (redacted), "Lemon Lake - IN Border 345kV",
+   <https://www.pjm.com/-/media/planning/rtep-dev/expan-plan-process/ferc-order-1000/rtep-proposal-windows/2022-multi-driver-window-1-redacted/proposal-2022-mdw1-91.ashx>.
+4. PJM, RTEP proposal 2020-W1-235 (redacted), "Greenfield 345kV Line",
+   <https://www.pjm.com/-/media/planning/rtep-dev/expan-plan-process/ferc-order-1000/rtep-proposal-windows/2020-rtep-proposal-window-1-redacted/2020-w1-235.ashx>.
+5. PJM, RTEP proposal 2022-W3-853 (redacted), new 500 kV lines Black Oak–Woodside and
+   Woodside–Goose Creek,
+   <https://www.pjm.com/-/media/planning/rtep-dev/expan-plan-process/ferc-order-1000/rtep-proposal-windows/2022-window-3-redacted-proposals/proposal-2022-w3-853.ashx>.
+6. PJM, RTEP proposal 2024-W1-727 (redacted), "Kammer - 502 Junction 765 kV Line",
+   <https://www.pjm.com/-/media/planning/rtep-dev/expan-plan-process/ferc-order-1000/rtep-proposal-windows/2024-window-1-redacted-proposals/Proposal-2024-w1-727-redacted.ashx>.
+7. PJM State & Member Training Department, "Power System Elements: Transmission
+   Facilities", 2020, "Spacing Required Between Phases at Various Voltage Levels",
+   <https://pjm.com/-/media/training/nerc-certifications/trans-exam-materials-2020/power-system-elements/lesson-2-transmission-facilities.ashx>.
+8. General Cable (Prysmian), "TransPowr ACSR Bare Overhead Conductor (US)", data sheet,
+   electrical properties table and notes 3–4, accessed 2 December 2026,
+   <https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20ACSR%20Bare%20Overhead%20Conductor%20%28US%29.pdf>.
+9. Idaho National Laboratory, *Advanced Conductor Scan Report*, INL/RPT-23-75873,
+   December 2023 (Revision 1, April 2024), for the U.S. Department of Energy Office of
+   Electricity,
+   <https://www.energy.gov/sites/default/files/2024-08/Advanced%20Conductor%20Report%20December%202023.pdf>.
+10. Southwire, 795-26/7 ACSR/GA2 Drake, SPEC 80100, product page,
+    <https://www.southwire.com/wire-cable/bare-aluminum-overhead-transmission-distribution/acsr/p/10154308>.
+11. NERC, Reliability Standard FAC-008-5, *Facility Ratings*, requirement R3.3–R3.4,
+    <https://www.nerc.com/pa/Stand/Reliability%20Standards/FAC-008-5.pdf>.

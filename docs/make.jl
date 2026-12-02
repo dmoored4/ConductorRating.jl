@@ -13,6 +13,7 @@ makedocs(
     pages = [
         "Home" => "index.md",
         "Elevation" => "elevation.md",
+        "Conductor data" => "conductors.md",
         "Validation" => "validation.md",
         "Reference" => "reference.md",
     ],
