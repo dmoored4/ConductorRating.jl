@@ -11,17 +11,20 @@ The equation-level functions are public but not exported. IEEE 738's are in
 module ConductorRating
 
 using Dates: DateTime
+using LazyArtifacts: LazyArtifacts, @artifact_str
+using Mmap: Mmap
 using Roots: Bisection, find_zero
 using Unitful
 
 export RatingMethod, IEEE738
-export Conductor, Span, Weather, SolarTime, UTCTime, spans_from_points
+export Conductor, Span, Weather, SolarTime, UTCTime, spans_from_points, GMTED2010
 export heat_balance, steady_state_rating, steady_state_temperature
 export conductor_resistance, sun_position
 
 include("input_checks.jl")
 include("inputs.jl")
 include("geometry.jl")
+include("terrain.jl")
 include("common.jl")
 include("ieee738/IEEE738Equations.jl")
 include("ieee738/method.jl")

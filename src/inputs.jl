@@ -85,9 +85,11 @@ Give the span either by its endpoints or by its orientation and location:
 # Keywords
 - `conductor`: a [`Conductor`](@ref).
 - `elevation`: elevation above sea level ``H_e``; use the highest ground elevation along
-  the span (IEEE 738 §4.4.3.6, §4.4.5.6). If omitted, 500 m is used and a warning is
-  printed once per session. That makes ratings about 1–2% low for a span at sea level
-  and 4–8% high at 2500 m; see the Elevation page of the documentation.
+  the span (IEEE 738 §4.4.3.6, §4.4.5.6). Or a terrain map such as [`GMTED2010`](@ref),
+  which looks it up from the endpoints, or from `latitude` and `longitude`. If omitted,
+  500 m is used and a warning is printed once per session. That makes ratings about
+  1–2% low for a span at sea level and 4–8% high at 2500 m; see the Elevation page of
+  the documentation.
 
 A branch of several spans is a vector of spans, e.g. from [`spans_from_points`](@ref).
 Rate each span and take the minimum:
@@ -126,13 +128,13 @@ struct Span{C,Z,L,M,H}
             longitude === nothing || longitude_degrees(longitude)
         end
 
-        elevation = span_elevation(elevation)
+        elevation = span_elevation(elevation, start, stop, latitude, longitude)
         return new{typeof(conductor),typeof(azimuth),typeof(latitude),typeof(longitude),
                    typeof(elevation)}(conductor, azimuth, latitude, longitude, elevation)
     end
 end
 
-function span_elevation(elevation)
+function span_elevation(elevation, start, stop, latitude, longitude)
     if elevation === nothing
         @warn "Span elevation not given; using $DEFAULT_ELEVATION. Ratings are about 1–2% " *
               "low for a span at sea level and 4–8% high at 2500 m. Give `elevation` to " *

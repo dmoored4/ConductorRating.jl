@@ -62,7 +62,9 @@ Elevation above sea level changes air density and solar intensity, and so the ra
 Line data is usually 2D, so a span without an `elevation` uses 500 m and warns once per
 session. That makes ratings 1–2% low for spans near sea level and 4–8% high at 2500 m.
 Give each span the highest ground elevation along it when you can; a value to the
-nearest 100 m is enough. See the
+nearest 100 m is enough. Or look it up from the coordinates with
+`elevation = GMTED2010(statistic = :median)`: USGS terrain data on a 2′ grid, with `:min`,
+`:mean`, `:median` and `:max` per cell, downloaded the first time each is used. See the
 [Elevation](https://dmoored4.github.io/ConductorRating.jl/dev/elevation/) page.
 
 ## Validation
@@ -117,19 +119,21 @@ documentation recomputes this table on every docs build and explains each column
   stated with results.
 - `UTCTime` replaces the standard's sun position equations (25)–(29) with
   SolarPosition.jl.
+- `GMTED2010` looks span elevation up from USGS terrain data, which the standard leaves
+  to the user.
 
 ## Potential development
 
 - CIGRE TB 601 as a second method, `CIGRE601()`.
 - Transient and dynamic cases (IEEE 738 §4.2, §4.3).
 - Measured solar irradiance, as a raw value or as global horizontal irradiance.
-- Span elevation from terrain data, as an optional extension.
+- Span elevation from 3D line strings and from user-supplied terrain maps.
 - Radial temperature gradient (Annex C) and covered conductors (Annex F).
 - A conductor library, once a citable data source is available.
 
 Out of scope: sag-tension and clearance (their result, the maximum allowable conductor
-temperature, is an input), reading GIS files, fetching weather or terrain data, and power
-flow.
+temperature, is an input), reading GIS files, fetching weather data, online elevation
+services, and power flow.
 
 ## Documentation
 
