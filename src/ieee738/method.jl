@@ -94,7 +94,7 @@ end
     heat_balance(method::IEEE738, span, weather, time, conductor_temperature)
 
 IEEE 738 heat balance terms, `(; convective_heat_loss, radiated_heat_loss,
-solar_heat_gain, resistance)`, of Eq. (1):
+solar_heat_gain, resistance)`, of §4.4.1, Eq. (1):
 
 ```math
 q_c + q_r = q_s + I^2 R(T_{avg})
@@ -127,7 +127,7 @@ end
 """
     steady_state_rating(method::IEEE738, span, weather, time, conductor_temperature)
 
-IEEE 738 §4.1.1, Eq. (2):
+IEEE 738 steady-state thermal rating (§4.1.1), from §4.4.1, Eq. (2):
 
 ```math
 I = \\sqrt{\\frac{q_c + q_r - q_s}{R(T_{avg})}}
