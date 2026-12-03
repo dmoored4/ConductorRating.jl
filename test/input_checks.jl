@@ -114,8 +114,6 @@ end
     @test_throws DomainError transient(TRANSIENT_SPAN, -1200u"A", 100u"°C", 10u"s")
     @test_throws Unitful.DimensionError transient(TRANSIENT_SPAN, 1200u"A", 100, 10u"s")
     @test_throws Unitful.DimensionError transient(TRANSIENT_SPAN, 1200u"A", 100u"°C", 10)
-    # The heat loss equations need the conductor at least as warm as the air (40 °C).
-    @test_throws DomainError transient(TRANSIENT_SPAN, 0u"A", 30u"°C", 10u"s")
 
     @test_throws ArgumentError E.heat_capacity(())
     @test_throws Unitful.DimensionError E.heat_capacity((955u"J/(kg*K)" => 1.116u"kg/m",))

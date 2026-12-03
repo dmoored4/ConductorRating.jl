@@ -180,8 +180,13 @@ end
 extrema(temperatures)
 ```
 
-The heat loss equations hold only while the conductor is at least as warm as the air,
-so a step that starts below the air temperature throws.
+Eq. (7) for natural convection raises ``T_s - T_a`` to the power 1.25, which has no real
+value when the conductor is colder than the air. This can happen in a time series when a
+lightly loaded line sits near air temperature and the air warms faster than the
+conductor. It doesn't matter for ratings, since a conductor near air temperature is far
+from its thermal limit. So when the conductor is colder than the air at the start of a
+step, `transient_temperature` raises it to the air temperature. The calculation keeps
+running, and there's no option to turn on. This is not part of IEEE 738.
 
 ## Methods
 

@@ -127,6 +127,25 @@ end
                                     50.0u"°C", 1u"s")
 end
 
+@testset "Conductor below the air temperature (not part of IEEE 738)" begin
+    # A de-energized line at midnight, after the air warms from 25 °C to 26 °C, starts at
+    # the air temperature and, with no heat in or out, stays there.
+    warmer = Weather(air_temperature = 26u"°C", wind_speed = 2.1u"m/s",
+                     wind_direction = 28u"°")
+    midnight = SolarTime(day_of_year = 161, solar_time = 0u"hr")
+    T = transient_temperature(IEEE738(), TRANSIENT_SPAN, warmer, midnight, 0u"A", 25u"°C",
+                              1u"minute")
+    @test ustrip(u"°C", T) == 26
+    # With current, it heats up from the air temperature.
+    @test transient_temperature(IEEE738(), TRANSIENT_SPAN, warmer, midnight, 678u"A",
+                                25u"°C", 1u"minute") ==
+          transient_temperature(IEEE738(), TRANSIENT_SPAN, warmer, midnight, 678u"A",
+                                26u"°C", 1u"minute")
+    # The steady-state functions still need the conductor at least as warm as the air.
+    @test_throws DomainError heat_balance(IEEE738(), TRANSIENT_SPAN, warmer, midnight,
+                                          25u"°C")
+end
+
 @testset "Time steps" begin
     @test transient_temperature(IEEE738(), TRANSIENT_SPAN, EXAMPLE_WEATHER, EXAMPLE_TIME,
                                 1200u"A", 100u"°C", 0u"s") == 100u"°C"

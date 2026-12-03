@@ -185,9 +185,17 @@ with ``q_c``, ``q_r`` and ``R(T_{avg})`` at the temperature reached by the previ
 §4.2.1 requires time steps of 10 s or less, so a longer `time_step` throws.
 
 Needs the conductor's `heat_capacity` (§4.4.7). Steel core and aluminum strands are taken
-to be at one temperature, which §4.4.7 states for durations of 5 min to 30 min. The heat
-loss equations hold only while the conductor is at least as warm as the air, so a step
-that starts below the air temperature throws.
+to be at one temperature, which §4.4.7 states for durations of 5 min to 30 min.
+
+**Not covered by IEEE 738: a conductor colder than the air.** Eq. (7) raises
+``T_s - T_a`` to the power 1.25, which has no real value when the conductor is colder
+than the air. This can happen in a time series when a lightly loaded line sits near air
+temperature and the air warms faster than the conductor. It doesn't matter for ratings,
+since a conductor near air temperature is far from its thermal limit. So when the
+conductor is colder than the air at the start of a step, it is raised to the air
+temperature. The calculation keeps running, and there's no option to turn on. The result
+can run slightly warm, because the conductor follows the warming air instead of lagging
+behind it.
 """
 function transient_temperature(method::IEEE738, span, weather, time, current,
                                initial_temperature, duration; time_step = 10u"s")
@@ -202,7 +210,10 @@ function transient_temperature(method::IEEE738, span, weather, time, current,
 
     # A plain °C number, because Unitful returns kelvin for °C plus a temperature change.
     Tavg = float(ustrip(u"°C", initial_temperature))
+    Ta = ustrip(u"°C", weather.air_temperature)
     for _ in 1:n
+        # IEEE 738 does not cover Ts < Ta; see the docstring.
+        Tavg = max(Tavg, Ta)
         terms = heat_balance(method, span, weather, time, Tavg * u"°C")
         ΔTavg = IEEE738Equations.temperature_change(;
             heat_capacity = mCp,

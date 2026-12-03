@@ -161,6 +161,13 @@ documentation recomputes this table on every docs build and explains each column
   SolarPosition.jl.
 - `GMTED2010` looks span elevation up from USGS terrain data, which the standard leaves
   to the user.
+- **Conductor colder than the air.** Eq. (7) for natural convection raises (Ts − Ta) to
+  the power 1.25, which has no real value when the conductor is colder than the air.
+  This can happen in a time series when a lightly loaded line sits near air temperature
+  and the air warms faster than the conductor. It doesn't matter for ratings, since a
+  conductor near air temperature is far from its thermal limit. So when the conductor is
+  colder than the air at the start of a step, `transient_temperature` raises it to the
+  air temperature. The calculation keeps running, and there's no option to turn on.
 
 ## Potential development
 
