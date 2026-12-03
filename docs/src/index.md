@@ -207,8 +207,10 @@ are in `ConductorRating.IEEE738Equations`; see the [Reference](@ref).
   `u"rad"`, because Unitful would read a plain `90` as 90 radians. Outputs are SI;
   convert them with `uconvert`.
 - **Errors over guesses.** Physical properties have no defaults, except span elevation
-  (see [Elevation](@ref)). Inputs outside what the standard defines throw instead of
-  being clamped or extrapolated.
+  (see [Elevation](@ref)). Inputs the equations can't handle throw, such as a negative
+  wind speed or a conductor colder than the air in a steady-state rating. Inputs outside
+  the ranges the standard's equations were validated for, such as air below 15 °C
+  (Table 2), are accepted.
 - **Accuracy, not deliberate conservatism.** Understating a rating has system costs too.
   Assumptions the standard itself makes (clear air, full sun) are kept as the standard
   states them.

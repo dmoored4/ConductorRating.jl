@@ -147,8 +147,10 @@ documentation recomputes this table on every docs build and explains each column
 - Dimensional inputs must be Unitful quantities; plain numbers throw. Angles must carry
   `u"°"` or `u"rad"`, since Unitful would read a plain `90` as radians.
 - The method is the first argument of every main function, with no default.
-- Physical properties have no defaults, except span elevation. Inputs outside what the
-  standard defines throw rather than being clamped or extrapolated.
+- Physical properties have no defaults, except span elevation.
+- Inputs the equations can't handle throw, such as a negative wind speed or a conductor
+  colder than the air in a steady-state rating. Inputs outside the ranges the standard's
+  equations were validated for, such as air below 15 °C (Table 2), are accepted.
 - The aim is accurate ratings, not deliberately conservative ones; assumptions the
   standard makes (clear air, full sun) are kept as it states them.
 
