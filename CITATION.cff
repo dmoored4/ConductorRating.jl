@@ -9,7 +9,7 @@ authors:
 # takes both from each GitHub release.
 license: MIT
 repository-code: "https://github.com/dmoored4/ConductorRating.jl"
-url: "https://dmoored4.github.io/ConductorRating.jl/dev/"
+url: "https://dmoored4.github.io/ConductorRating.jl/stable/"
 abstract: >-
   Thermal ratings of bare overhead conductors in Julia. The calculation method is always
   given explicitly; IEEE738() implements IEEE Std 738-2023. Every function cites the
