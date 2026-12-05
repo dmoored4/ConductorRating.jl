@@ -5,7 +5,8 @@
 
 # ConductorRating.jl
 
-[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://dmoored4.github.io/ConductorRating.jl/dev/)
+[![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://dmoored4.github.io/ConductorRating.jl/stable/)
+[![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://dmoored4.github.io/ConductorRating.jl/dev/)
 [![Build Status](https://github.com/dmoored4/ConductorRating.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/dmoored4/ConductorRating.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
@@ -61,7 +62,7 @@ quantities in any compatible unit.
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/dmoored4/ConductorRating.jl")
+Pkg.add("ConductorRating")
 ```
 
 ## Example
@@ -108,7 +109,7 @@ Give each span the highest ground elevation along it where known; the nearest 10
 enough. Alternatively, `elevation = GMTED2010(statistic = :median)` looks it up from the
 coordinates in USGS terrain data on a 2′ grid, with `:min`, `:mean`, `:median` and `:max`
 per cell, each downloaded on first use. See the
-[Elevation](https://dmoored4.github.io/ConductorRating.jl/dev/elevation/) page.
+[Elevation](https://dmoored4.github.io/ConductorRating.jl/stable/elevation/) page.
 
 ## Validation
 
@@ -142,7 +143,7 @@ Small differences from the printed values come from two sources:
   computing χ); this package does not.
 
 The SolarPosition.jl column uses 2023-06-10 11:00 UTC at 0° longitude. The
-[Validation](https://dmoored4.github.io/ConductorRating.jl/dev/validation/) page of the
+[Validation](https://dmoored4.github.io/ConductorRating.jl/stable/validation/) page of the
 documentation recomputes this table on every docs build and explains each column.
 
 ## Conventions
@@ -192,9 +193,9 @@ online elevation services, and power flow.
 
 ## Documentation
 
-[dmoored4.github.io/ConductorRating.jl](https://dmoored4.github.io/ConductorRating.jl/dev/):
-quick start, elevation, validation against the standard, and a reference organized by
-section of IEEE 738-2023.
+[dmoored4.github.io/ConductorRating.jl](https://dmoored4.github.io/ConductorRating.jl/stable/):
+quick start, elevation, validation against the standard, related software, and a
+reference organized by section of IEEE 738-2023.
 
 ## References
 
