@@ -34,6 +34,7 @@ Every method implements these.
 steady_state_rating
 steady_state_temperature
 transient_temperature
+transient_rating
 heat_balance
 conductor_resistance
 sun_position

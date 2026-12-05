@@ -71,6 +71,9 @@ end
     T = transient_temperature(IEEE738(), TRANSIENT_SPAN, EXAMPLE_WEATHER, EXAMPLE_TIME,
                               1312u"A", 100u"°C", 15u"minute")
     @test ustrip(u"°C", T) ≈ 125 atol = 0.05
+    I = transient_rating(IEEE738(), TRANSIENT_SPAN, EXAMPLE_WEATHER, EXAMPLE_TIME,
+                         125u"°C", 100u"°C", 15u"minute")
+    @test ustrip(u"A", I) ≈ 1312 atol = 0.5
 
     # US inputs. §4.6.3 gives R(200 °C) in SI units only.
     drake_us = Conductor(
@@ -89,6 +92,22 @@ end
     T_us = transient_temperature(IEEE738(), span_us, weather_us, EXAMPLE_TIME, 1312u"A",
                                  212u"°F", 0.25u"hr")
     @test ustrip(u"°C", T_us) ≈ 125 atol = 0.05
+    I_us = transient_rating(IEEE738(), span_us, weather_us, EXAMPLE_TIME, 257u"°F",
+                            212u"°F", 0.25u"hr")
+    @test ustrip(u"A", I_us) ≈ 1312 atol = 0.5
+end
+
+@testset "Transient rating" begin
+    rating(duration) = transient_rating(IEEE738(), TRANSIENT_SPAN, EXAMPLE_WEATHER,
+                                        EXAMPLE_TIME, 125u"°C", 100u"°C", duration)
+    # The current it returns brings the conductor to the maximum temperature.
+    @test ustrip(u"°C", transient_temperature(IEEE738(), TRANSIENT_SPAN, EXAMPLE_WEATHER,
+        EXAMPLE_TIME, rating(30u"minute"), 100u"°C", 30u"minute")) ≈ 125 atol = 1e-6
+    # Shorter times allow more current; given long enough, the conductor settles, and the
+    # rating is the steady-state rating.
+    @test rating(5u"minute") > rating(15u"minute") > rating(1u"hr")
+    @test rating(5u"hr") ≈ steady_state_rating(IEEE738(), TRANSIENT_SPAN, EXAMPLE_WEATHER,
+                                               EXAMPLE_TIME, 125u"°C") rtol = 1e-6
 end
 
 @testset "§4.6.5 dynamic temperature" begin

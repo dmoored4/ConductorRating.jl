@@ -47,6 +47,23 @@ Returns °C.
 function transient_temperature end
 
 """
+    transient_rating(method, span, weather, time, maximum_temperature,
+                     initial_temperature, duration; time_step)
+
+Transient thermal rating: the constant current that takes the conductor from
+`initial_temperature` to `maximum_temperature` at the end of `duration`, with constant
+`weather` and `time`; e.g. a 15-minute emergency rating. It inverts
+[`transient_temperature`](@ref), which gets `time_step`.
+
+Throws if `initial_temperature` is not below `maximum_temperature` (which also catches
+the two being swapped), or if the conductor reaches `maximum_temperature` with no
+current.
+
+Returns A.
+"""
+function transient_rating end
+
+"""
     heat_balance(method, span, weather, time, conductor_temperature)
 
 The terms of the steady-state heat balance at `conductor_temperature`, as a NamedTuple.
@@ -132,6 +149,37 @@ function solve_temperature(heat_surplus, air_temperature)
     Ta = ustrip(u"°C", air_temperature)
     upper = temperature_search_limit(heat_surplus, Ta)
     return find_zero(heat_surplus, (Ta, upper), Bisection()) * u"°C"
+end
+
+"""
+    solve_current(excess_temperature)
+
+The current at which `excess_temperature` crosses zero, found by bisection.
+`excess_temperature(I)` takes a current in A and returns the conductor temperature above
+its limit in °C, both as plain numbers; it increases with the current.
+
+Returns A.
+"""
+function solve_current(excess_temperature)
+    if excess_temperature(0.0) >= 0
+        throw(DomainError(0u"A",
+            "the conductor reaches the maximum temperature with no current"))
+    end
+    upper = current_search_limit(excess_temperature)
+    return find_zero(excess_temperature, (0.0, upper), Bisection()) * u"A"
+end
+
+# Upper end of the bisection bracket, in A. Doubling from 1 A stops at the first current
+# that overshoots, so the conductor is never taken far beyond its limit, where the air
+# property fits of the method would not hold.
+function current_search_limit(excess_temperature)
+    I = 1.0
+    while excess_temperature(I) < 0
+        I *= 2
+        I <= 1e6 || throw(DomainError(I * u"A",
+            "no current up to 1 MA reaches the maximum temperature"))
+    end
+    return I
 end
 
 # Upper end of the bisection bracket, in °C. 100 °C is tried first because IEEE 738's

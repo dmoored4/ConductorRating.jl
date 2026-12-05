@@ -229,6 +229,37 @@ function transient_temperature(method::IEEE738, span, weather, time, current,
     return Tavg * u"°C"
 end
 
+"""
+    transient_rating(method::IEEE738, span, weather, time, maximum_temperature,
+                     initial_temperature, duration; time_step = 10u"s")
+
+IEEE 738 transient thermal rating (§4.2.2): [`transient_temperature`](@ref) is repeated
+for currents found by bisection until the conductor reaches `maximum_temperature` at the
+end of `duration`.
+
+To start from steady state at a pre-load current, as the §4.6.4 example does, take
+`initial_temperature` from [`steady_state_temperature`](@ref).
+"""
+function transient_rating(method::IEEE738, span, weather, time, maximum_temperature,
+                          initial_temperature, duration; time_step = 10u"s")
+    Tmax = ustrip(u"°C", maximum_temperature)
+    if !(ustrip(u"°C", initial_temperature) < Tmax)
+        throw(ArgumentError(
+            "initial_temperature ($initial_temperature) must be below " *
+            "maximum_temperature ($maximum_temperature); " *
+            "the maximum temperature comes first"))
+    end
+    ustrip(u"s", duration) > 0 || throw(DomainError(duration, "duration must be positive"))
+
+    function excess_temperature(I)
+        T = transient_temperature(method, span, weather, time, I * u"A",
+                                  initial_temperature, duration; time_step)
+        return ustrip(u"°C", T) - Tmax
+    end
+
+    return solve_current(excess_temperature)
+end
+
 # The number of equal steps no longer than `time_step` that make up `duration`, and their
 # length.
 function equal_time_steps(duration, time_step)

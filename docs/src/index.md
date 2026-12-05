@@ -181,6 +181,14 @@ conductor to 125 °C.
 transient_temperature(IEEE738(), hot_span, weather, when, 1312u"A", 100u"°C", 15u"minute")
 ```
 
+[`transient_rating`](@ref) works the other way, from temperatures to current. The current
+that brings the conductor from 100 °C to 125 °C in 15 minutes is the 15-minute transient
+thermal rating (§4.2.2); the maximum temperature comes before the initial one:
+
+```@example quickstart
+transient_rating(IEEE738(), hot_span, weather, when, 125u"°C", 100u"°C", 15u"minute")
+```
+
 For a time series of current and weather (the dynamic case, §4.3), call it once per
 sample and pass each temperature on to the next call. Each sample's current and weather
 hold until the next sample. Here, one hour of current sampled every second:
@@ -257,8 +265,6 @@ online elevation services, and power flow.
 Potential development:
 
 - CIGRE TB 601 as a second method, `CIGRE601()`.
-- Transient thermal rating (IEEE 738 §4.2.2): the current that brings the conductor to
-  its maximum allowable temperature in a given time.
 - Measured solar irradiance. IEEE 738 §5.5 allows direct and diffuse radiation from
   weather stations in real-time ratings, without saying how to combine them. Measured
   global horizontal irradiance could also be compared with its clear-sky value to scale

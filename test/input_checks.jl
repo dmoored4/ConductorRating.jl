@@ -118,3 +118,19 @@ end
     @test_throws ArgumentError E.heat_capacity(())
     @test_throws Unitful.DimensionError E.heat_capacity((955u"J/(kg*K)" => 1.116u"kg/m",))
 end
+
+@testset "Transient rating" begin
+    rating(Tmax, Ti, duration; span = TRANSIENT_SPAN) =
+        transient_rating(IEEE738(), span, EXAMPLE_WEATHER, EXAMPLE_TIME, Tmax, Ti, duration)
+    # The maximum temperature comes first; swapped or equal temperatures throw.
+    @test_throws ArgumentError rating(100u"°C", 125u"°C", 15u"minute")
+    @test_throws ArgumentError rating(100u"°C", 100u"°C", 15u"minute")
+    @test_throws DomainError rating(125u"°C", 100u"°C", 0u"s")
+    @test_throws DomainError rating(125u"°C", 100u"°C", -15u"minute")
+    # With no current, the sun alone warms the conductor from 40 °C past 41 °C.
+    @test_throws DomainError rating(41u"°C", 40u"°C", 1u"hr")
+    # DRAKE has no heat capacity.
+    @test_throws ArgumentError rating(125u"°C", 100u"°C", 15u"minute"; span = DRAKE_SPAN)
+    @test_throws Unitful.DimensionError rating(125, 100u"°C", 15u"minute")
+    @test_throws Unitful.DimensionError rating(125u"°C", 100u"°C", 15)
+end

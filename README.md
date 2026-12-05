@@ -43,6 +43,8 @@ For a given current, Eq. (1) is solved for the temperature (`steady_state_temper
 When current or weather changes over time, `transient_temperature` adds the heat stored
 in the conductor (§4.4.2, Eq. 3) and steps the temperature forward in steps of 10 s or
 less (§4.2.1, §4.3). Call it once per sample of a time series of current and weather.
+`transient_rating` finds the current that brings the conductor to its maximum allowable
+temperature in a given time, such as a 15-minute emergency rating (§4.2.2).
 
 The maximum allowable conductor temperature is an input; this package doesn't compute
 it. It is set by the line's design, usually by the sag at which the conductor reaches its
@@ -175,8 +177,6 @@ documentation recomputes this table on every docs build and explains each column
 ## Potential development
 
 - CIGRE TB 601 as a second method, `CIGRE601()`.
-- Transient thermal rating (IEEE 738 §4.2.2): the current that brings the conductor to
-  its maximum allowable temperature in a given time.
 - Measured solar irradiance. IEEE 738 §5.5 allows direct and diffuse radiation from
   weather stations in real-time ratings, without saying how to combine them. Measured
   global horizontal irradiance could also be compared with its clear-sky value to scale

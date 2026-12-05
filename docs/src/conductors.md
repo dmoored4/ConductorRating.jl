@@ -196,7 +196,9 @@ Markdown.parse(table) # hide
 
 - **What they are.** Emissivity ``ε`` is how well the conductor's surface radiates heat,
   and absorptivity ``α`` the fraction of sunlight it absorbs; both run from 0 to 1. A
-  higher ``ε`` raises the rating and a higher ``α`` lowers it.
+  higher ``ε`` raises the rating and a higher ``α`` lowers it; the two rise together, so
+  the effects partly cancel, with ``α`` mattering more below 75 °C and ``ε`` above 150 °C
+  (IEEE 738 §5.4).
 - **Change over time.** New bare aluminum starts at 0.2 to 0.4, and both values rise as
   the surface weathers, at a rate that depends on airborne particulates and line voltage.
   The test data cited in IEEE 738 §5.4 do not support values above 0.6 for aged
