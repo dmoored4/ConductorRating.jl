@@ -25,7 +25,8 @@ stay as the standard states them.
   span elevation from the GMTED2010 terrain grid.
 - **Planned:** CIGRE TB 601 as `CIGRE601()`; measured irradiance (IEEE 738 §5.5 direct
   and diffuse, or GHI against its clear-sky value), designed together with `CIGRE601()`;
-  Annex C, only if `CIGRE601()` shows both methods need it.
+  Annex C, only if `CIGRE601()` shows both methods need it; once `CIGRE601()` exists, a
+  comparison with an independent implementation over a range of conditions.
 - **Out of scope:** sag-tension and clearance (their result, the maximum allowable
   conductor temperature, is an input), fault current (§4.2.3), covered conductors
   (Annex F), a conductor library, reading GIS files or terrain maps, fetching weather
