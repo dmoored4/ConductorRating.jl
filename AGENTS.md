@@ -19,13 +19,13 @@ stay as the standard states them.
 
 - **Implemented:** IEEE 738 steady state: the §4.4 equations, steady-state rating
   (Eq. 2), steady-state temperature for a given current (§4.1.2); transient and dynamic
-  conductor temperature (§4.2.1, §4.3; Eqs. 4, 5 and 34); spans from coordinates;
+  conductor temperature (§4.2.1, §4.3; Eqs. 4, 5 and 34); transient thermal rating
+  (§4.2.2); spans from coordinates;
   sun position from solar time (Eqs. 25–29) or from UTC or zoned time via SolarPosition.jl;
   span elevation from the GMTED2010 terrain grid.
-- **Planned:** CIGRE TB 601 as `CIGRE601()`; transient thermal rating (IEEE 738
-  §4.2.2); measured irradiance (§5.5 direct and diffuse, or GHI against its clear-sky
-  value), designed together with `CIGRE601()`; Annex C, only if `CIGRE601()` shows both
-  methods need it.
+- **Planned:** CIGRE TB 601 as `CIGRE601()`; measured irradiance (IEEE 738 §5.5 direct
+  and diffuse, or GHI against its clear-sky value), designed together with `CIGRE601()`;
+  Annex C, only if `CIGRE601()` shows both methods need it.
 - **Out of scope:** sag-tension and clearance (their result, the maximum allowable
   conductor temperature, is an input), fault current (§4.2.3), covered conductors
   (Annex F), a conductor library, reading GIS files or terrain maps, fetching weather
