@@ -125,7 +125,7 @@ function heat_balance(method::IEEE738, span, weather, time, conductor_temperatur
 end
 
 """
-    steady_state_rating(method::IEEE738, span, weather, time, conductor_temperature)
+    steady_state_rating(method::IEEE738, span, weather, time, maximum_temperature)
 
 IEEE 738 steady-state thermal rating (§4.1.1), from §4.4.1, Eq. (2):
 
@@ -136,14 +136,14 @@ I = \\sqrt{\\frac{q_c + q_r - q_s}{R(T_{avg})}}
 Throws if solar heating exceeds cooling at that temperature, since no current satisfies
 Eq. (1).
 """
-function steady_state_rating(method::IEEE738, span, weather, time, conductor_temperature)
-    terms = heat_balance(method, span, weather, time, conductor_temperature)
+function steady_state_rating(method::IEEE738, span, weather, time, maximum_temperature)
+    terms = heat_balance(method, span, weather, time, maximum_temperature)
     qc = terms.convective_heat_loss
     qr = terms.radiated_heat_loss
     qs = terms.solar_heat_gain
     R = terms.resistance
     if qc + qr < qs
-        throw(DomainError(conductor_temperature,
+        throw(DomainError(maximum_temperature,
             "solar heat gain exceeds convective and radiated heat loss at this " *
             "conductor temperature, so no current satisfies Eq. (1)"))
     end

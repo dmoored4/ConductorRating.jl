@@ -20,4 +20,17 @@ include("solar.jl")
 include("resistance.jl")
 include("transient.jl")
 
+# Every equation function is public but not exported (Julia 1.11 `public`).
+@static if VERSION >= v"1.11"
+    eval(Meta.parse("public " * join([
+        "film_temperature", "air_viscosity", "air_density", "air_thermal_conductivity",
+        "reynolds_number", "wind_direction_factor", "natural_convection",
+        "forced_convection_low_reynolds", "forced_convection_high_reynolds",
+        "convective_heat_loss", "radiated_heat_loss", "solar_declination", "hour_angle",
+        "solar_altitude", "solar_azimuth_variable", "solar_azimuth_constant",
+        "solar_azimuth", "solar_heat_intensity", "solar_elevation_factor",
+        "solar_incidence_angle", "solar_heat_gain", "interpolated_resistance",
+        "temperature_rate", "temperature_change", "heat_capacity"], ", ")))
+end
+
 end

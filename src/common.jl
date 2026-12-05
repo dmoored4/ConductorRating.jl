@@ -1,15 +1,15 @@
 # The functions every rating method implements, and the code methods share.
 
 """
-    steady_state_rating(method, span, weather, time, conductor_temperature)
+    steady_state_rating(method, span, weather, time, maximum_temperature)
 
 Steady-state thermal rating: the current that holds the conductor at
-`conductor_temperature`, usually its maximum allowable temperature.
+`maximum_temperature`, its maximum allowable temperature.
 
 Broadcasts over any argument. For a branch, rate each span and take the minimum:
 `minimum(steady_state_rating.(IEEE738(), spans, weather, time, 100u"°C"))`.
 
-Returns amperes.
+Returns A.
 """
 function steady_state_rating end
 

@@ -57,3 +57,13 @@ end
     high = Span(conductor = DRAKE, azimuth = 90u"°", latitude = 30u"°", elevation = 2500u"m")
     @test steady_state_rating(IEEE738(), high, EXAMPLE_WEATHER, EXAMPLE_TIME, 100u"°C") < rating
 end
+
+@static if VERSION >= v"1.11"
+    @testset "Public but not exported" begin
+        @test Base.ispublic(ConductorRating, :IEEE738Equations)
+        @test Base.ispublic(ConductorRating, :span_azimuth)
+        @test Base.ispublic(E, :natural_convection)
+        @test Base.ispublic(E, :heat_capacity)
+        @test !Base.isexported(ConductorRating, :span_azimuth)
+    end
+end

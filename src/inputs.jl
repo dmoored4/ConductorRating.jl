@@ -24,9 +24,9 @@ A bare overhead conductor.
   need. Use ac values at the operating frequency, including skin and magnetic core
   effects, or dc values for a dc line.
 - `heat_capacity`: heat capacity per unit length ``mC_p`` (e.g. J/(m⋅K)), needed only by
-  [`transient_temperature`](@ref). For a conductor of several materials, sum mass per
-  unit length times specific heat over the materials (IEEE 738 §4.4.7, Eq. 34), e.g.
-  with `ConductorRating.IEEE738Equations.heat_capacity`.
+  [`transient_temperature`](@ref) and [`transient_rating`](@ref). For a conductor of
+  several materials, sum mass per unit length times specific heat over the materials
+  (IEEE 738 §4.4.7, Eq. 34), e.g. with `ConductorRating.IEEE738Equations.heat_capacity`.
 
 Emissivity and absorptivity depend on surface condition, which changes with age and
 environment (IEEE 738 §5.4), so they have no defaults.

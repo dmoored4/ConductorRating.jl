@@ -22,6 +22,13 @@ export heat_balance, steady_state_rating, steady_state_temperature
 export transient_temperature, transient_rating
 export conductor_resistance, sun_position
 
+# Public but not exported. The `public` keyword exists from Julia 1.11, so it is parsed
+# only there.
+@static if VERSION >= v"1.11"
+    eval(Meta.parse("public IEEE738Equations, solar_heat_gain, span_azimuth, " *
+                    "span_midpoint, highest_elevation, wind_conductor_angle"))
+end
+
 include("input_checks.jl")
 include("inputs.jl")
 include("geometry.jl")
