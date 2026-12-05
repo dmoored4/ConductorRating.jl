@@ -249,16 +249,22 @@ In scope: the heat balance and the ratings and temperatures that follow from it,
 small conveniences (span geometry from coordinates, wind angle from wind direction).
 
 Out of scope: sag-tension and clearance (their result, the maximum allowable conductor
-temperature, is an input here), reading GIS files, fetching weather data, online
-elevation services, conductor databases, and power flow.
+temperature, is an input here), fault current (IEEE 738 §4.2.3), covered conductors
+(Annex F), a conductor library, reading GIS files or terrain maps, fetching weather data,
+estimating irradiance from weather data or imagery (the package uses the estimate),
+online elevation services, and power flow.
 
 Potential development:
 
-- CIGRE TB 601 as a second method.
-- Measured solar irradiance, as a raw value or as global horizontal irradiance.
-- Span elevation from 3D line strings and from user-supplied terrain maps.
-- Radial temperature gradient (Annex C) and covered conductors (Annex F).
-- A conductor library, once a citable data source is available.
+- CIGRE TB 601 as a second method, `CIGRE601()`.
+- Transient thermal rating (IEEE 738 §4.2.2): the current that brings the conductor to
+  its maximum allowable temperature in a given time.
+- Measured solar irradiance. IEEE 738 §5.5 allows direct and diffuse radiation from
+  weather stations in real-time ratings, without saying how to combine them. Measured
+  global horizontal irradiance could also be compared with its clear-sky value to scale
+  the solar heat gain. To be designed together with `CIGRE601()`.
+- Radial temperature gradient (IEEE 738 Annex C), if the work on `CIGRE601()` shows that
+  both methods need it.
 
 ## References
 

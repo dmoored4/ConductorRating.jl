@@ -22,13 +22,17 @@ stay as the standard states them.
   conductor temperature (§4.2.1, §4.3; Eqs. 4, 5 and 34); spans from coordinates;
   sun position from solar time (Eqs. 25–29) or from UTC or zoned time via SolarPosition.jl;
   span elevation from the GMTED2010 terrain grid.
-- **Planned:** CIGRE TB 601 as `CIGRE601()`; transient thermal rating and fault current
-  (IEEE 738 §4.2.2, §4.2.3); measured irradiance (raw Qse and GHI); span elevation
-  from 3D line strings and user-supplied terrain maps; Annex C and F; a conductor library
-  once a citable data source exists.
+- **Planned:** CIGRE TB 601 as `CIGRE601()`; transient thermal rating (IEEE 738
+  §4.2.2); measured irradiance (§5.5 direct and diffuse, or GHI against its clear-sky
+  value), designed together with `CIGRE601()`; Annex C, only if `CIGRE601()` shows both
+  methods need it.
 - **Out of scope:** sag-tension and clearance (their result, the maximum allowable
-  conductor temperature, is an input), reading GIS files, fetching weather data,
-  online elevation services, power flow.
+  conductor temperature, is an input), fault current (§4.2.3), covered conductors
+  (Annex F), a conductor library, reading GIS files or terrain maps, fetching weather
+  data, estimating irradiance from weather data or imagery (the package uses the
+  estimate), online elevation services, power flow.
+- **Aim:** a package that reaches the point of having all the functionality it needs.
+  Prefer leaving work to other packages over adding features.
 
 ## Structure
 
