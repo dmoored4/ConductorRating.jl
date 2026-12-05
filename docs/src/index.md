@@ -272,6 +272,24 @@ Potential development:
 - Radial temperature gradient (IEEE 738 Annex C), if the work on `CIGRE601()` shows that
   both methods need it.
 
+## Related software
+
+Other open implementations, all in Python:
+
+- [linerate](https://github.com/statnett/linerate) (Statnett): equations from CIGRE
+  TB 601, CIGRE TB 207 and IEEE 738; steady-state ampacity and temperature, and a basic
+  short-time rating.
+- [pypacity](https://github.com/gteasoft/pypacity): IEEE 738 and CIGRE TB 601, steady
+  state and transient.
+- [thermohl](https://github.com/phlowers/thermohl) (RTE): IEEE 738-2012, CIGRE TB 207
+  and RTE's own models; steady-state temperature and ampacity, and transient
+  temperature.
+- [DynamicLineRatings](https://github.com/NREL/DynamicLineRatings) (NREL): hourly
+  ratings for U.S. transmission lines from WIND Toolkit and NSRDB weather data.
+
+ConductorRating.jl implements the 2023 edition of IEEE 738 in Julia, one function per
+equation, each citing the standard.
+
 ## References
 
 - IEEE Std 738-2023 (Revision of IEEE Std 738-2012), *IEEE Standard for Calculating the
