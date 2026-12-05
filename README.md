@@ -9,6 +9,7 @@
 [![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://dmoored4.github.io/ConductorRating.jl/dev/)
 [![Build Status](https://github.com/dmoored4/ConductorRating.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/dmoored4/ConductorRating.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
+[![DOI](https://zenodo.org/badge/github/1478501228.svg)](https://doi.org/10.5281/zenodo.24875199)
 
 ConductorRating.jl computes the thermal rating (ampacity) of bare overhead conductors:
 the steady current at which a conductor reaches its maximum allowable temperature under

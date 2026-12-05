@@ -8,6 +8,7 @@ authors:
 # version and date-released are left out so they cannot drift from Project.toml; Zenodo
 # takes both from each GitHub release.
 license: MIT
+doi: 10.5281/zenodo.24875199
 repository-code: "https://github.com/dmoored4/ConductorRating.jl"
 url: "https://dmoored4.github.io/ConductorRating.jl/stable/"
 abstract: >-
