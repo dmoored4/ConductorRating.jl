@@ -120,3 +120,7 @@ Markdown.parse(table) # hide
   step does not exist in that method.
 
 The full code that builds this table is in `docs/src/validation.md`.
+
+The worked examples cover one set of conditions. A comparison with an independent
+implementation (see [Related software](@ref)) over a range of conditions is planned once
+CIGRE TB 601 is implemented, so that both methods are checked the same way.
