@@ -47,6 +47,10 @@ end
     night = SolarTime(day_of_year = 161, solar_time = 1u"hr")
     @test sun_position(IEEE738(), DRAKE_SPAN, night).altitude == 0u"°"
     @test ConductorRating.solar_heat_gain(IEEE738(), DRAKE_SPAN, night) == 0u"W/m"
+    # Table 5's A is positive, so the industrial atmosphere needs night set to 0 (§4.4.5).
+    industrial = IEEE738(atmosphere = :industrial)
+    @test ConductorRating.solar_heat_gain(industrial, DRAKE_SPAN, night) == 0u"W/m"
+    @test E.solar_heat_intensity(0u"°"; atmosphere = :industrial) == 0u"W/m^2"
 end
 
 @testset "Higher elevation lowers the rating" begin

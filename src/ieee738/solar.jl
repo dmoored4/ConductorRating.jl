@@ -137,7 +137,7 @@ end
     solar_heat_intensity(solar_altitude; atmosphere = :clear)
 
 Total solar and sky radiated heat intensity at sea level, ``Q_s``, limited to a minimum
-of 0 at night.
+of 0, and 0 at night (``H_c = 0°``).
 
 IEEE 738-2023 §4.4.5.5, Eq. (30), with coefficients from Table 4 (`:clear`) or
 Table 5 (`:industrial`):
@@ -150,7 +150,12 @@ Returns W/m².
 """
 function solar_heat_intensity(solar_altitude; atmosphere = :clear)
     Hc = angle_in_degrees("solar_altitude", solar_altitude)
-    Qs = evalpoly(Hc, atmosphere_coefficients(atmosphere))
+    coefficients = atmosphere_coefficients(atmosphere)
+    # §4.4.5 states there is no solar heat gain from sunset to sunrise, when Eq. (25) gives
+    # Hc = 0°. At Hc = 0°, Table 5 (industrial) gives A = 53.18 W/m², which the minimum
+    # of 0 does not remove, so night is set to 0 here.
+    Hc > 0 || return 0.0u"W/m^2"
+    Qs = evalpoly(Hc, coefficients)
     return max(Qs, 0) * u"W/m^2"
 end
 
