@@ -62,21 +62,27 @@ at 345 kV, 1 to 3 at 500 kV, and 3 or 4 at 765 kV [7]; the 765 kV example above 
 
 ### Conductor properties
 
-From the General Cable (Prysmian) TransPowr ACSR data sheet [8]: outside diameter and
-60 Hz AC resistance, which for one- and three-layer designs approximates the magnetic core
-effect.
+From the General Cable (Prysmian) TransPowr ACSR data sheet [8]: outside diameter, 60 Hz
+AC resistance, and the nominal mass of the aluminum strands and of the steel core. For
+one- and three-layer designs, the AC resistance approximates the magnetic core effect.
 
-| Code word | Size and stranding | Outside diameter (in) | AC resistance at 25 °C (Ω/1000 ft) | AC resistance at 75 °C (Ω/1000 ft) | Ampacity at 75 °C (A) |
-|:--|:--|--:|--:|--:|--:|
-| Hawk | 477 kcmil 26/7 | 0.858 | 0.0363 | 0.0434 | 660 |
-| Drake | 795 kcmil 26/7 | 1.108 | 0.0219 | 0.0262 | 910 |
-| Tern | 795 kcmil 45/7 | 1.063 | 0.0226 | 0.0278 | 870 |
-| Cardinal | 954 kcmil 54/7 | 1.196 | 0.0187 | 0.0230 | 990 |
-| Curlew | 1033.5 kcmil 54/7 | 1.245 | 0.0173 | 0.0213 | 1040 |
-| Chukar | 1780 kcmil 84/19 | 1.602 | 0.0106 | 0.0125 | 1455 |
+| Code word | Size and stranding | Outside diameter (in) | AC resistance at 25 °C (Ω/1000 ft) | AC resistance at 75 °C (Ω/1000 ft) | Aluminum mass (lb/1000 ft) | Steel mass (lb/1000 ft) | Ampacity at 75 °C (A) |
+|:--|:--|--:|--:|--:|--:|--:|--:|
+| Hawk | 477 kcmil 26/7 | 0.858 | 0.0363 | 0.0434 | 447.5 | 206.5 | 660 |
+| Drake | 795 kcmil 26/7 | 1.108 | 0.0219 | 0.0262 | 746.8 | 344.4 | 910 |
+| Tern | 795 kcmil 45/7 | 1.063 | 0.0226 | 0.0278 | 749.0 | 146.2 | 870 |
+| Cardinal | 954 kcmil 54/7 | 1.196 | 0.0187 | 0.0230 | 900.1 | 328.9 | 990 |
+| Curlew | 1033.5 kcmil 54/7 | 1.245 | 0.0173 | 0.0213 | 974.7 | 356.2 | 1040 |
+| Chukar | 1780 kcmil 84/19 | 1.602 | 0.0106 | 0.0125 | 1686 | 387.7 | 1455 |
 
-Resistance at 25 °C and 75 °C covers ratings up to 100 °C; above that, IEEE 738 needs the
-resistance at 200 °C (§4.4.6).
+Resistance at 25 °C and 75 °C covers ratings and transient temperatures up to 100 °C;
+above that, IEEE 738 needs the resistance at 200 °C (§4.4.6), which the data sheet does
+not give.
+
+Heat capacity, needed only for transient temperatures, is each material's mass times its
+specific heat, summed (§4.4.7, Eq. 34). IEEE 738 Table 7 gives 955 J/(kg·°C) for
+aluminum and 476 J/(kg·°C) for galvanized steel; the data sheet's cores are Class A
+galvanized [8, note 1].
 
 ### In Julia
 
@@ -88,19 +94,24 @@ using ConductorRating, Unitful
 # Surface condition: 0.5 is the data sheet's basis; see "Emissivity and absorptivity".
 ε, α = 0.5, 0.5
 
-# Outside diameter in inches and AC resistance in Ω/1000 ft, from the data sheet [8].
-acsr(diameter, r25, r75) = Conductor(
+# Outside diameter in inches, AC resistance in Ω/1000 ft, and aluminum and steel mass in
+# lb/1000 ft, from the data sheet [8]. Specific heats from IEEE 738 Table 7.
+acsr(diameter, r25, r75, aluminum, steel) = Conductor(
     diameter = diameter * u"inch",
     emissivity = ε,
     absorptivity = α,
     resistance = (25u"°C" => r25 * u"Ω" / 1000u"ft", 75u"°C" => r75 * u"Ω" / 1000u"ft"),
+    heat_capacity = ConductorRating.IEEE738Equations.heat_capacity((
+        aluminum * u"lb" / 1000u"ft" => 955u"J/(kg*K)",
+        steel * u"lb" / 1000u"ft" => 476u"J/(kg*K)",  # galvanized steel core
+    )),
 )
-hawk = acsr(0.858, 0.0363, 0.0434)
-drake = acsr(1.108, 0.0219, 0.0262)
-tern = acsr(1.063, 0.0226, 0.0278)
-cardinal = acsr(1.196, 0.0187, 0.0230)
-curlew = acsr(1.245, 0.0173, 0.0213)
-chukar = acsr(1.602, 0.0106, 0.0125)
+hawk = acsr(0.858, 0.0363, 0.0434, 447.5, 206.5)
+drake = acsr(1.108, 0.0219, 0.0262, 746.8, 344.4)
+tern = acsr(1.063, 0.0226, 0.0278, 749.0, 146.2)
+cardinal = acsr(1.196, 0.0187, 0.0230, 900.1, 328.9)
+curlew = acsr(1.245, 0.0173, 0.0213, 974.7, 356.2)
+chukar = acsr(1.602, 0.0106, 0.0125, 1686, 387.7)
 
 # kV => (conductor, conductors per phase); one choice per voltage from the table above.
 configurations = Dict(69 => (drake, 1), 115 => (drake, 1), 138 => (drake, 1),
@@ -224,7 +235,7 @@ Markdown.parse(table) # hide
    Facilities", 2020, "Spacing Required Between Phases at Various Voltage Levels",
    <https://pjm.com/-/media/training/nerc-certifications/trans-exam-materials-2020/power-system-elements/lesson-2-transmission-facilities.ashx>.
 8. General Cable (Prysmian), "TransPowr ACSR Bare Overhead Conductor (US)", data sheet,
-   electrical properties table and notes 3–4, accessed 2 December 2026,
+   physical and electrical properties tables and notes 1–4, accessed 3 December 2026,
    <https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20ACSR%20Bare%20Overhead%20Conductor%20%28US%29.pdf>.
 9. Idaho National Laboratory, *Advanced Conductor Scan Report*, INL/RPT-23-75873,
    December 2023 (Revision 1, April 2024), for the U.S. Department of Energy Office of

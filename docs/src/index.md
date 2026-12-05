@@ -2,8 +2,9 @@
 
 ConductorRating.jl computes the thermal rating (ampacity) of bare overhead conductors:
 the steady current at which a conductor reaches its maximum allowable temperature under
-given weather, sun position and location. It also computes the steady-state temperature
-of a conductor carrying a given current.
+given weather, sun position and location. It also computes the temperature of a
+conductor carrying a given current, in steady state or as current and weather change over
+time.
 
 In steady state, the heat a conductor gains from its current and from the sun equals the
 heat it loses by convection and radiation. IEEE 738-2023 §4.4.1 gives this heat balance
@@ -129,6 +130,64 @@ using SolarPosition, Dates
 steady_state_rating(IEEE738(), spans[1], weather, UTCTime(DateTime(2023, 7, 19, 19)), 100u"°C")
 ```
 
+## Transient and dynamic temperature
+
+When current or weather changes, the conductor temperature follows over several minutes.
+IEEE 738 §4.4.2 adds the heat stored in the conductor to the heat balance:
+
+```math
+q_c + q_r + mC_p \frac{dT_{avg}}{dt} = q_s + I^2 R(T_{avg}) \tag{3}
+```
+
+[`transient_temperature`](@ref) steps this forward from an initial temperature, with
+time steps of 10 s or less (§4.2.1, Eq. 5). It needs the conductor's heat capacity per
+unit length ``mC_p`` (§4.4.7). The §4.6.3 example sums it over Drake's steel core and
+aluminum strands (Eq. 34), and adds the resistance at 200 °C that temperatures above
+100 °C need:
+
+```@example quickstart
+hot_drake = Conductor(
+    diameter = 28.14u"mm",
+    emissivity = 0.8,
+    absorptivity = 0.8,
+    resistance = (25u"°C" => 7.283e-5u"Ω/m", 75u"°C" => 8.688e-5u"Ω/m",
+                  200u"°C" => 1.220e-4u"Ω/m"),
+    heat_capacity = ConductorRating.IEEE738Equations.heat_capacity((
+        0.5126u"kg/m" => 476u"J/(kg*K)",  # galvanized steel core, Table 7
+        1.116u"kg/m" => 955u"J/(kg*K)",   # aluminum strands, Table 7
+    )),
+)
+hot_span = Span(conductor = hot_drake, azimuth = 90u"°", latitude = 30u"°", elevation = 0u"m")
+nothing # hide
+```
+
+The §4.6.4 example: from steady state at 100 °C, 1312 A for 15 minutes brings the
+conductor to 125 °C.
+
+```@example quickstart
+transient_temperature(IEEE738(), hot_span, weather, when, 1312u"A", 100u"°C", 15u"minute")
+```
+
+For a time series of current and weather (the dynamic case, §4.3), call it once per
+sample and pass each temperature on to the next call. Each sample's current and weather
+hold until the next sample. Here, one hour of current sampled every second:
+
+```@example quickstart
+currents = [1000 + 300 * sin(2π * k / 3600) for k in 1:3600] .* u"A"
+temperatures = accumulate(currents; init = 100.0u"°C") do T, I
+    transient_temperature(IEEE738(), hot_span, weather, when, I, T, 1u"s")
+end
+extrema(temperatures)
+```
+
+Eq. (7) for natural convection raises ``T_s - T_a`` to the power 1.25, which has no real
+value when the conductor is colder than the air. This can happen in a time series when a
+lightly loaded line sits near air temperature and the air warms faster than the
+conductor. It doesn't matter for ratings, since a conductor near air temperature is far
+from its thermal limit. So when the conductor is colder than the air at the start of a
+step, `transient_temperature` raises it to the air temperature. The calculation keeps
+running, and there's no option to turn on. This is not part of IEEE 738.
+
 ## Methods
 
 The method is the first argument of every main function, and there is no default, so a
@@ -148,8 +207,10 @@ are in `ConductorRating.IEEE738Equations`; see the [Reference](@ref).
   `u"rad"`, because Unitful would read a plain `90` as 90 radians. Outputs are SI;
   convert them with `uconvert`.
 - **Errors over guesses.** Physical properties have no defaults, except span elevation
-  (see [Elevation](@ref)). Inputs outside what the standard defines throw instead of
-  being clamped or extrapolated.
+  (see [Elevation](@ref)). Inputs the equations can't handle throw, such as a negative
+  wind speed or a conductor colder than the air in a steady-state rating. Inputs outside
+  the ranges the standard's equations were validated for, such as air below 15 °C
+  (Table 2), are accepted.
 - **Accuracy, not deliberate conservatism.** Understating a rating has system costs too.
   Assumptions the standard itself makes (clear air, full sun) are kept as the standard
   states them.
@@ -181,7 +242,6 @@ elevation services, conductor databases, and power flow.
 Potential development:
 
 - CIGRE TB 601 as a second method.
-- Transient and dynamic cases (IEEE 738 §4.2, §4.3, Eqs. 3–5 and 34).
 - Measured solar irradiance, as a raw value or as global horizontal irradiance.
 - Span elevation from 3D line strings and from user-supplied terrain maps.
 - Radial temperature gradient (Annex C) and covered conductors (Annex F).

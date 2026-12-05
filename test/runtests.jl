@@ -17,6 +17,9 @@ include("drake.jl")
     @testset "§4.6.2 worked example" begin
         include("example_4_6_2.jl")
     end
+    @testset "§4.6.3–4.6.5 transient and dynamic worked examples" begin
+        include("transient.jl")
+    end
     @testset "Spans and geometry" begin
         include("spans.jl")
     end

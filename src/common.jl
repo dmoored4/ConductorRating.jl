@@ -23,6 +23,30 @@ Returns °C.
 function steady_state_temperature end
 
 """
+    transient_temperature(method, span, weather, time, current, initial_temperature,
+                          duration; time_step)
+
+Conductor temperature at the end of an interval of length `duration` with constant
+`current`, `weather` and `time`, starting from `initial_temperature`. `time_step` is the
+calculation step; its default and limit depend on the method.
+
+For a time series of current and weather (the dynamic case), call it once per interval
+and pass each result on as the next initial temperature. With samples every second:
+
+```julia
+temperatures = accumulate(eachindex(currents); init = 50.0u"°C") do T, k
+    transient_temperature(IEEE738(), span, weathers[k], times[k], currents[k], T, 1u"s")
+end
+```
+
+Each sample's current and weather are taken to hold until the next sample, so
+`temperatures[k]` is the temperature at the end of interval `k`.
+
+Returns °C.
+"""
+function transient_temperature end
+
+"""
     heat_balance(method, span, weather, time, conductor_temperature)
 
 The terms of the steady-state heat balance at `conductor_temperature`, as a NamedTuple.

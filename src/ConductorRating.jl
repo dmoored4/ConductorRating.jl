@@ -18,7 +18,7 @@ using Unitful
 
 export RatingMethod, IEEE738
 export Conductor, Span, Weather, SolarTime, UTCTime, spans_from_points, GMTED2010
-export heat_balance, steady_state_rating, steady_state_temperature
+export heat_balance, steady_state_rating, steady_state_temperature, transient_temperature
 export conductor_resistance, sun_position
 
 include("input_checks.jl")

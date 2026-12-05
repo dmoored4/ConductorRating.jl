@@ -169,3 +169,77 @@ function steady_state_temperature(method::IEEE738, span, weather, time, current)
 
     return solve_temperature(heat_surplus, weather.air_temperature)
 end
+
+"""
+    transient_temperature(method::IEEE738, span, weather, time, current,
+                          initial_temperature, duration; time_step = 10u"s")
+
+IEEE 738 transient (§4.2.1) and dynamic (§4.3) conductor temperature. `duration` is split
+into equal steps no longer than `time_step`, and each step adds §4.4.2, Eq. (5):
+
+```math
+ΔT_{avg} = \\frac{1}{mC_p} \\left[R(T_{avg}) \\, I^2 + q_s - q_c - q_r\\right] Δt
+```
+
+with ``q_c``, ``q_r`` and ``R(T_{avg})`` at the temperature reached by the previous step.
+§4.2.1 requires time steps of 10 s or less, so a longer `time_step` throws.
+
+Needs the conductor's `heat_capacity` (§4.4.7). Steel core and aluminum strands are taken
+to be at one temperature, which §4.4.7 states for durations of 5 min to 30 min.
+
+**Not covered by IEEE 738: a conductor colder than the air.** Eq. (7) raises
+``T_s - T_a`` to the power 1.25, which has no real value when the conductor is colder
+than the air. This can happen in a time series when a lightly loaded line sits near air
+temperature and the air warms faster than the conductor. It doesn't matter for ratings,
+since a conductor near air temperature is far from its thermal limit. So when the
+conductor is colder than the air at the start of a step, it is raised to the air
+temperature. The calculation keeps running, and there's no option to turn on. The result
+can run slightly warm, because the conductor follows the warming air instead of lagging
+behind it.
+"""
+function transient_temperature(method::IEEE738, span, weather, time, current,
+                               initial_temperature, duration; time_step = 10u"s")
+    mCp = span.conductor.heat_capacity
+    if mCp === nothing
+        throw(ArgumentError(
+            "transient temperatures need the conductor's `heat_capacity` " *
+            "(IEEE 738-2023 §4.4.7, Eq. 34); give it to `Conductor`"))
+    end
+    ustrip(u"A", current) >= 0 || throw(DomainError(current, "current cannot be negative"))
+    n, Δt = equal_time_steps(duration, time_step)
+
+    # A plain °C number, because Unitful returns kelvin for °C plus a temperature change.
+    Tavg = float(ustrip(u"°C", initial_temperature))
+    Ta = ustrip(u"°C", weather.air_temperature)
+    for _ in 1:n
+        # IEEE 738 does not cover Ts < Ta; see the docstring.
+        Tavg = max(Tavg, Ta)
+        terms = heat_balance(method, span, weather, time, Tavg * u"°C")
+        ΔTavg = IEEE738Equations.temperature_change(;
+            heat_capacity = mCp,
+            resistance = terms.resistance,
+            current,
+            solar_heat_gain = terms.solar_heat_gain,
+            convective_heat_loss = terms.convective_heat_loss,
+            radiated_heat_loss = terms.radiated_heat_loss,
+            time_step = Δt,
+        )
+        Tavg += ustrip(u"K", ΔTavg)
+    end
+    return Tavg * u"°C"
+end
+
+# The number of equal steps no longer than `time_step` that make up `duration`, and their
+# length.
+function equal_time_steps(duration, time_step)
+    d = ustrip(u"s", duration)
+    h = ustrip(u"s", time_step)
+    d >= 0 || throw(DomainError(duration, "duration cannot be negative"))
+    if !(0 < h <= 10)
+        throw(DomainError(time_step,
+            "IEEE 738-2023 §4.2.1 requires a positive time step of 10 s or less"))
+    end
+    # Rounding first keeps e.g. 0.1 h in 10 s steps at 36 steps, not 37.
+    n = ceil(Int, round(d / h; sigdigits = 12))
+    return n, d / max(n, 1) * u"s"
+end

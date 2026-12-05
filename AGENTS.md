@@ -18,11 +18,12 @@ stay as the standard states them.
 ## Scope
 
 - **Implemented:** IEEE 738 steady state: the §4.4 equations, steady-state rating
-  (Eq. 2), steady-state temperature for a given current (§4.1.2); spans from coordinates;
+  (Eq. 2), steady-state temperature for a given current (§4.1.2); transient and dynamic
+  conductor temperature (§4.2.1, §4.3; Eqs. 4, 5 and 34); spans from coordinates;
   sun position from solar time (Eqs. 25–29) or from UTC time via SolarPosition.jl;
   span elevation from the GMTED2010 terrain grid.
-- **Planned:** CIGRE TB 601 as `CIGRE601()`; transient and dynamic cases (IEEE 738
-  §4.2, §4.3, Eqs. 3–5 and 34); measured irradiance (raw Qse and GHI); span elevation
+- **Planned:** CIGRE TB 601 as `CIGRE601()`; transient thermal rating and fault current
+  (IEEE 738 §4.2.2, §4.2.3); measured irradiance (raw Qse and GHI); span elevation
   from 3D line strings and user-supplied terrain maps; Annex C and F; a conductor library
   once a citable data source exists.
 - **Out of scope:** sag-tension and clearance (their result, the maximum allowable

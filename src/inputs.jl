@@ -10,7 +10,7 @@ TB 601 is planned.
 abstract type RatingMethod end
 
 """
-    Conductor(; diameter, emissivity, absorptivity, resistance)
+    Conductor(; diameter, emissivity, absorptivity, resistance, heat_capacity)
 
 A bare overhead conductor.
 
@@ -23,6 +23,10 @@ A bare overhead conductor.
   between 25 °C and 200 °C above that (§4.4.6). Supply the points your calculations
   need. Use ac values at the operating frequency, including skin and magnetic core
   effects, or dc values for a dc line.
+- `heat_capacity`: heat capacity per unit length ``mC_p`` (e.g. J/(m⋅K)), needed only by
+  [`transient_temperature`](@ref). For a conductor of several materials, sum mass per
+  unit length times specific heat over the materials (IEEE 738 §4.4.7, Eq. 34), e.g.
+  with `ConductorRating.IEEE738Equations.heat_capacity`.
 
 Emissivity and absorptivity depend on surface condition, which changes with age and
 environment (IEEE 738 §5.4), so they have no defaults.
@@ -37,13 +41,15 @@ drake = Conductor(
 )
 ```
 """
-struct Conductor{D,E,A,R}
+struct Conductor{D,E,A,R,C}
     diameter::D
     emissivity::E
     absorptivity::A
     resistance::R
+    heat_capacity::C
 
-    function Conductor(; diameter, emissivity, absorptivity, resistance)
+    function Conductor(; diameter, emissivity, absorptivity, resistance,
+                       heat_capacity = nothing)
         require_dimension("diameter", diameter, u"m")
         diameter > zero(diameter) || throw(DomainError(diameter, "diameter must be positive"))
         fraction("emissivity", emissivity)
@@ -55,8 +61,14 @@ struct Conductor{D,E,A,R}
             require_dimension("resistance temperature", first(point), u"K")
             require_dimension("resistance", last(point), u"Ω/m")
         end
-        return new{typeof(diameter),typeof(emissivity),typeof(absorptivity),typeof(resistance)}(
-            diameter, emissivity, absorptivity, resistance)
+        if heat_capacity !== nothing
+            require_dimension("heat_capacity", heat_capacity, u"J/(m*K)")
+            heat_capacity > zero(heat_capacity) || throw(DomainError(heat_capacity,
+                "heat capacity must be positive"))
+        end
+        return new{typeof(diameter),typeof(emissivity),typeof(absorptivity),
+                   typeof(resistance),typeof(heat_capacity)}(
+            diameter, emissivity, absorptivity, resistance, heat_capacity)
     end
 end
 
