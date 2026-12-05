@@ -216,6 +216,9 @@ A date and time in UTC. The sun's position is computed with SolarPosition.jl (it
 algorithm) at the span's location, which requires `using SolarPosition` and a span with a
 longitude.
 
+For local time, pass a `ZonedDateTime` (TimeZones.jl) as the time instead, e.g.
+`ZonedDateTime(2023, 7, 19, 14, tz"America/Chicago")`; SolarPosition.jl converts it to UTC.
+
 **Not the IEEE 738 method:** SolarPosition.jl replaces the standard's solar position
 equations (25)–(29). Solar intensity still follows the method's own equations.
 """
@@ -224,7 +227,8 @@ struct UTCTime
 
     function UTCTime(datetime)
         datetime isa DateTime || throw(ArgumentError(
-            "UTCTime needs a DateTime in UTC; got $(repr(datetime))"))
+            "UTCTime needs a DateTime in UTC; got $(repr(datetime)). " *
+            "Pass a ZonedDateTime as the time directly, without UTCTime"))
         return new(datetime)
     end
 end

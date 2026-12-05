@@ -5,6 +5,7 @@ using Unitful
 using Aqua
 using Dates: DateTime
 using SolarPosition: SolarPosition
+using TimeZones: ZonedDateTime, @tz_str
 
 const E = ConductorRating.IEEE738Equations  # the unexported equation-level functions
 

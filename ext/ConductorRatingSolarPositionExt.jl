@@ -4,7 +4,8 @@ using ConductorRating: ConductorRating, latitude_degrees, longitude_degrees
 using SolarPosition: Observer, solar_position
 using Unitful: @u_str
 
-# Sun position from SolarPosition.jl's default algorithm. Its azimuth is clockwise from
+# Sun position from SolarPosition.jl's default algorithm, for a DateTime in UTC or a
+# ZonedDateTime, which SolarPosition.jl converts to UTC. Its azimuth is clockwise from
 # North, the same convention as IEEE 738 §4.4.5.
 function ConductorRating.solarposition_altitude_azimuth(latitude, longitude, datetime)
     observer = Observer(float(latitude_degrees(latitude)), float(longitude_degrees(longitude)))

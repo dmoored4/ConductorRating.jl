@@ -10,7 +10,7 @@ The equation-level functions are public but not exported. IEEE 738's are in
 """
 module ConductorRating
 
-using Dates: DateTime
+using Dates: AbstractDateTime, DateTime
 using LazyArtifacts: LazyArtifacts, @artifact_str
 using Mmap: Mmap
 using Roots: Bisection, find_zero

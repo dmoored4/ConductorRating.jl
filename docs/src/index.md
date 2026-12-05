@@ -120,15 +120,28 @@ the coordinates instead, pass `elevation = GMTED2010(statistic = :median)` (or `
 |:--|:--|:--|
 | [`SolarTime`](@ref) | The method's own equations (IEEE 738 Eqs. 25–29), from day of year and local solar time | Latitude |
 | [`UTCTime`](@ref) | [SolarPosition.jl](https://github.com/JuliaAstro/SolarPosition.jl), from a UTC date and time | Latitude and longitude |
+| `ZonedDateTime` (TimeZones.jl) | SolarPosition.jl, from a local date and time with its time zone | Latitude and longitude |
 
 Either way, solar intensity follows the method's equations (IEEE 738 Eqs. 30–32).
-`UTCTime` needs SolarPosition.jl loaded:
+`UTCTime` and `ZonedDateTime` need SolarPosition.jl loaded:
 
 ```@example quickstart
 using SolarPosition, Dates
 
 steady_state_rating(IEEE738(), spans[1], weather, UTCTime(DateTime(2023, 7, 19, 19)), 100u"°C")
 ```
+
+For local time, pass a `ZonedDateTime` as the time. 14:00 Central Daylight Time is the
+same instant as 19:00 UTC, so this gives the same rating:
+
+```julia
+using TimeZones
+
+steady_state_rating(IEEE738(), spans[1], weather,
+                    ZonedDateTime(2023, 7, 19, 14, tz"America/Chicago"), 100u"°C")
+```
+
+A plain `DateTime` has no time zone, so passing one as the time throws.
 
 ## Transient and dynamic temperature
 
@@ -226,7 +239,7 @@ are in `ConductorRating.IEEE738Equations`; see the [Reference](@ref).
 - **`irradiance_factor`** on [`IEEE738`](@ref) scales the solar heat intensity, e.g. for
   cloud cover or shading. It is not part of IEEE 738; the default of 1 reproduces the
   standard. §4.5 asks that such adjustments be stated with results.
-- **[`UTCTime`](@ref)** replaces Eqs. (25)–(29) with SolarPosition.jl.
+- **[`UTCTime`](@ref)** and `ZonedDateTime` replace Eqs. (25)–(29) with SolarPosition.jl.
 - **[`GMTED2010`](@ref)** looks span elevation up from USGS terrain data, which the
   standard leaves to the user.
 

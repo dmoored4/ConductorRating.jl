@@ -92,9 +92,10 @@ spans = spans_from_points(conductor = drake, points = points, elevation = 1000u"
 minimum(steady_state_rating.(IEEE738(), spans, weather, when, 100u"°C"))
 ```
 
-To locate the sun from a UTC date and time instead of solar time, load
-[SolarPosition.jl](https://github.com/JuliaAstro/SolarPosition.jl) and use
-`UTCTime(DateTime(...))` with spans that have a longitude.
+To locate the sun from a date and time instead of solar time, load
+[SolarPosition.jl](https://github.com/JuliaAstro/SolarPosition.jl) and pass a
+`ZonedDateTime` (local time, from TimeZones.jl) or `UTCTime(DateTime(...))` (UTC),
+with spans that have a longitude.
 
 ## Elevation
 
@@ -159,8 +160,8 @@ documentation recomputes this table on every docs build and explains each column
 - `IEEE738(irradiance_factor = ...)` scales solar heat intensity, e.g. for cloud cover or
   shading. The default of 1 reproduces the standard. §4.5 asks that such adjustments be
   stated with results.
-- `UTCTime` replaces the standard's sun position equations (25)–(29) with
-  SolarPosition.jl.
+- `UTCTime` and `ZonedDateTime` replace the standard's sun position equations (25)–(29)
+  with SolarPosition.jl.
 - `GMTED2010` looks span elevation up from USGS terrain data, which the standard leaves
   to the user.
 - **Conductor colder than the air.** Eq. (7) for natural convection raises (Ts − Ta) to

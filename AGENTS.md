@@ -20,7 +20,7 @@ stay as the standard states them.
 - **Implemented:** IEEE 738 steady state: the §4.4 equations, steady-state rating
   (Eq. 2), steady-state temperature for a given current (§4.1.2); transient and dynamic
   conductor temperature (§4.2.1, §4.3; Eqs. 4, 5 and 34); spans from coordinates;
-  sun position from solar time (Eqs. 25–29) or from UTC time via SolarPosition.jl;
+  sun position from solar time (Eqs. 25–29) or from UTC or zoned time via SolarPosition.jl;
   span elevation from the GMTED2010 terrain grid.
 - **Planned:** CIGRE TB 601 as `CIGRE601()`; transient thermal rating and fault current
   (IEEE 738 §4.2.2, §4.2.3); measured irradiance (raw Qse and GHI); span elevation
@@ -80,7 +80,9 @@ throw an error that names it.
 - **Weather takes a wind direction** (clockwise from North); the angle to each span is
   computed from the span's azimuth.
 - **Time inputs describe time only;** location comes from the span. `SolarTime` uses the
-  method's own sun equations; `UTCTime` uses SolarPosition.jl for any method.
+  method's own sun equations; `UTCTime` (UTC) and `ZonedDateTime` (local time, passed
+  directly) use SolarPosition.jl for any method. A plain `DateTime` has no time zone, so
+  it throws.
 - **No measured irradiance for now** (`MeasuredSun` was removed; planned work).
 
 ## Working rules

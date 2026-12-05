@@ -1,5 +1,5 @@
-# UTCTime uses SolarPosition.jl, which is not part of IEEE 738, so it is not tested
-# against the printed example. These tests check that the extension passes
+# UTCTime and ZonedDateTime use SolarPosition.jl, which is not part of IEEE 738, so they
+# are not tested against the printed example. These tests check that the extension passes
 # SolarPosition.jl's result through correctly.
 
 datetime = DateTime(2023, 6, 10, 11)
@@ -19,3 +19,17 @@ position = sun_position(IEEE738(), span, UTCTime(datetime))
 
 # A span given by azimuth and latitude alone has no longitude to locate the sun.
 @test_throws ArgumentError sun_position(IEEE738(), DRAKE_SPAN, UTCTime(datetime))
+
+# A ZonedDateTime is local time, which SolarPosition.jl converts to UTC: 07:00 in New York
+# (EDT, UTC−4) is 11:00 UTC.
+local_time = ZonedDateTime(2023, 6, 10, 7, tz"America/New_York")
+@test sun_position(IEEE738(), span, local_time) == position
+local_rating = steady_state_rating(IEEE738(), span, EXAMPLE_WEATHER, local_time, 100u"°C")
+@test steady_state_rating.(IEEE738(), [span, span], EXAMPLE_WEATHER, local_time,
+                           100u"°C") == [local_rating, local_rating]
+
+# A DateTime has no time zone, so it is refused unless wrapped in UTCTime, and UTCTime
+# refuses a ZonedDateTime.
+@test_throws ArgumentError sun_position(IEEE738(), span, datetime)
+@test_throws ArgumentError UTCTime(local_time)
+@test_throws ArgumentError sun_position(IEEE738(), DRAKE_SPAN, local_time)

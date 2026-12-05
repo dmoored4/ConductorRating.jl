@@ -79,21 +79,37 @@ Solar altitude ``H_c`` and azimuth ``Z_c`` at the span, as `(; altitude, azimuth
 degrees. Azimuth is clockwise from North. Altitude is limited to 0° at night.
 
 - With a [`SolarTime`](@ref): the method's own solar position equations.
-- With a [`UTCTime`](@ref): SolarPosition.jl at the span's location, for any method.
-  Requires `using SolarPosition` and a span with a longitude.
+- With a [`UTCTime`](@ref) or a `ZonedDateTime` (TimeZones.jl, for local time):
+  SolarPosition.jl at the span's location, for any method. Requires
+  `using SolarPosition` and a span with a longitude. A plain `DateTime` has no time zone,
+  so it throws; wrap it in `UTCTime` if it is UTC.
 """
 function sun_position end
 
-function sun_position(::RatingMethod, span, time::UTCTime)
+sun_position(::RatingMethod, span, time::UTCTime) = solarposition_sun(span, time.datetime)
+
+# ZonedDateTime is the AbstractDateTime of interest; SolarPosition.jl converts it to UTC.
+function sun_position(::RatingMethod, span, time::AbstractDateTime)
+    if time isa DateTime
+        throw(ArgumentError(
+            "a DateTime has no time zone: give a ZonedDateTime (TimeZones.jl) for local " *
+            "time, or UTCTime(datetime) for UTC; got $(repr(time))"))
+    end
+    return solarposition_sun(span, time)
+end
+
+function solarposition_sun(span, datetime)
     if span.longitude === nothing
         throw(ArgumentError(
-            "UTCTime needs the span's longitude: build the span from `start` and `stop`, " *
-            "or give `longitude`"))
+            "the sun position from a date and time needs the span's longitude: build " *
+            "the span from `start` and `stop`, or give `longitude`"))
     end
     if isempty(methods(solarposition_altitude_azimuth))
-        throw(ArgumentError("UTCTime requires SolarPosition.jl: run `using SolarPosition`"))
+        throw(ArgumentError(
+            "the sun position from a date and time needs SolarPosition.jl: " *
+            "run `using SolarPosition`"))
     end
-    return solarposition_altitude_azimuth(span.latitude, span.longitude, time.datetime)
+    return solarposition_altitude_azimuth(span.latitude, span.longitude, datetime)
 end
 
 """
