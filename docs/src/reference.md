@@ -43,6 +43,14 @@ sun_position
 ConductorRating.solar_heat_gain
 ```
 
+## Cross-sections
+
+```@docs
+crosssection
+crosssection!
+ConductorRating.strands
+```
+
 ## Span geometry
 
 ```@docs

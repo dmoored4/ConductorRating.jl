@@ -170,7 +170,8 @@ documentation recomputes this table on every docs build and explains each column
   to the user.
 - `TransPowrACSR("Drake")` looks up a conductor's diameter, resistance, masses and
   stranding on one manufacturer's ACSR data sheet, with its values as printed; the
-  standard leaves conductor data to the user.
+  standard leaves conductor data to the user. `crosssection` draws a conductor's wires
+  with Makie.
 - **Conductor colder than the air.** Eq. (7) for natural convection raises (Ts − Ta) to
   the power 1.25, which has no real value when the conductor is colder than the air.
   This can happen in a time series when a lightly loaded line sits near air temperature

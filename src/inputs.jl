@@ -29,8 +29,9 @@ A bare overhead conductor. For one from a data sheet, see
   [`transient_temperature`](@ref) and [`transient_rating`](@ref). For a conductor of
   several materials, sum mass per unit length times specific heat over the materials
   (IEEE 738 §4.4.7, Eq. 34), e.g. with `ConductorRating.IEEE738Equations.heat_capacity`.
-- `stranding`: optional [`Stranding`](@ref), the layers of the conductor's wires. Its
-  outside diameter must be within 1% of `diameter`. IEEE 738 does not use it.
+- `stranding`: optional [`Stranding`](@ref), for drawing the cross-section with
+  [`crosssection`](@ref). Its outside diameter must be within 1% of `diameter`. IEEE 738
+  does not use it.
 - `name`: optional label, e.g. `"Drake (795.0 kcmil 26/7 ACSR)"`.
 
 Emissivity and absorptivity depend on surface condition, which changes with age and

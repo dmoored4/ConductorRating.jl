@@ -23,7 +23,7 @@ stay as the standard states them.
   (§4.2.2); spans from coordinates;
   sun position from solar time (Eqs. 25–29) or from UTC or zoned time via SolarPosition.jl;
   span elevation from the GMTED2010 terrain grid; ACSR conductors from the TransPowr ACSR
-  data sheet.
+  data sheet; cross-section drawing with Makie.
 - **Planned:** CIGRE TB 601 as `CIGRE601()`; measured irradiance (IEEE 738 §5.5 direct
   and diffuse, or GHI against its clear-sky value), designed together with `CIGRE601()`;
   Annex C, only if `CIGRE601()` shows both methods need it; once `CIGRE601()` exists, a
@@ -42,7 +42,7 @@ stay as the standard states them.
 ```
 src/ConductorRating.jl         module, exports, includes
 src/input_checks.jl            shared checks; each returns a plain number or throws
-src/stranding.jl               Stranding (concentric layers of round wires)
+src/stranding.jl               Stranding (concentric layers of round wires); crosssection
 src/inputs.jl                  RatingMethod, Conductor, Span, Weather, SolarTime, UTCTime
 src/geometry.jl                span azimuth and midpoint, spans_from_points, wind angle
 src/terrain.jl                 GMTED2010: span elevation from a terrain grid
@@ -52,6 +52,7 @@ src/ieee738/method.jl          IEEE738 <: RatingMethod and its main-function met
 src/data_sheets/transpowr_acsr.jl  TransPowrACSR: reads the CSV beside it
 src/data_sheets/transpowr_acsr.csv the data sheet's tables, every column as printed
 ext/ConductorRatingSolarPositionExt.jl   UTCTime sun position via SolarPosition.jl
+ext/ConductorRatingMakieExt.jl crosssection: Makie recipe for a conductor's wires
 Artifacts.toml                 GMTED2010 grids, one lazy artifact per statistic
 data/elevation/build.jl        builds those grids from USGS data (own environment)
 ```

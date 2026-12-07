@@ -1,7 +1,7 @@
 # Concentric-lay stranding of round wires: the layers of a conductor's cross-section, for
 # drawing it and for checking data-sheet dimensions. IEEE 738 does not use it.
 
-# Materials a `Stranding` may name.
+# Materials a `Stranding` may name; the plot recipe has a default color for each.
 const STRAND_MATERIALS = (:aluminum, :aluminum_alloy, :steel)
 
 # Printed wire diameters are rounded (to 0.0001 in on the TransPowr ACSR data sheet), so
@@ -183,3 +183,50 @@ function per_strand(stranding::Stranding, values)
     throw(ArgumentError("got $(length(values)) values; expected one per layer " *
                         "($(length(layers))) or one per wire ($nwires)"))
 end
+
+"""
+    crosssection(conductor; attributes...)
+    crosssection(stranding; attributes...)
+    crosssection!(axis, conductor; attributes...)
+
+Draw the cross-section of a [`Conductor`](@ref) that has a stranding, or of a
+[`Stranding`](@ref): one circle per wire, at true size. This is a Makie recipe, available
+once a Makie backend such as CairoMakie is loaded; `plot(conductor)` does the same.
+
+Circles are drawn in data coordinates, so give the axis `aspect = DataAspect()`.
+
+# Attributes
+- `color`: by default, each wire takes its material's color. Otherwise one color or
+  number for all wires, or a vector of colors or numbers with one per layer (center out,
+  the center wire being the first layer) or one per wire (in the order of
+  [`ConductorRating.strands`](@ref)). Numbers are mapped through `colormap`, so wires can
+  be colored by temperature, current density, stress or strain; add a `Colorbar` for the
+  scale. Wires whose value is `NaN` take `nan_color`.
+- `aluminumcolor`, `alloycolor`, `steelcolor`: the color of each material's wires when
+  `color` is not given; light silver, light blue-gray and dark gray by default.
+- `colormap`, `colorrange`, `nan_color`: as for Makie's `scatter`.
+- `strokecolor`, `strokewidth`: the outline of each wire.
+- `unit`: the length unit of the axes, `u"mm"` by default.
+
+# Example
+```julia
+using ConductorRating, CairoMakie, Unitful
+
+drake = Conductor(TransPowrACSR("Drake"); emissivity = 0.5, absorptivity = 0.5)
+crosssection(drake; axis = (aspect = DataAspect(),))
+
+# One value per layer: steel center wire, steel layer, inner and outer aluminum layers.
+fig, ax, plt = crosssection(drake; color = [92.0, 91.5, 89.0, 85.0],
+                            axis = (aspect = DataAspect(),))
+Colorbar(fig[1, 2], plt; label = "Temperature (°C)")
+```
+"""
+function crosssection end
+
+"""
+    crosssection!(axis, conductor; attributes...)
+    crosssection!(axis, stranding; attributes...)
+
+Draw a cross-section into an existing axis; see [`crosssection`](@ref).
+"""
+function crosssection! end
