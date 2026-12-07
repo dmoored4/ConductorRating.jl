@@ -110,6 +110,8 @@ reactances. The exception is Sparate (#2 AWG, 7/1): the sheet gives 170 A, 7.8% 
 the 183 A computed and 15 A below Sparrow (#2 AWG, 6/1), whose diameter and resistance
 are nearly the same.
 
+[Plotting](plotting.md) shows how to draw a conductor's cross-section.
+
 ### In Julia
 
 The conductors, a configuration for each voltage, and the thermal rating of one circuit:

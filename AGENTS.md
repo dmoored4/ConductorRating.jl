@@ -55,6 +55,8 @@ ext/ConductorRatingSolarPositionExt.jl   UTCTime sun position via SolarPosition.
 ext/ConductorRatingMakieExt.jl crosssection: Makie recipe for a conductor's wires
 Artifacts.toml                 GMTED2010 grids, one lazy artifact per statistic
 data/elevation/build.jl        builds those grids from USGS data (own environment)
+docs/figures/make_figures.jl   Plotting page figures, drawn with the Makie extension
+                               (own environment; rerun after changing the recipe)
 ```
 
 Users call the main functions, always with the method first:

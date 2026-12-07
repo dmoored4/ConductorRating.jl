@@ -1,0 +1,10 @@
+[deps]
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+ConductorRating = "1f70914d-fd35-4e9e-9784-1a88900e0579"
+Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
+
+[sources]
+ConductorRating = {path = "../.."}
+
+[compat]
+CairoMakie = "0.15"
