@@ -10,9 +10,11 @@ TB 601 is planned.
 abstract type RatingMethod end
 
 """
-    Conductor(; diameter, emissivity, absorptivity, resistance, heat_capacity)
+    Conductor(; diameter, emissivity, absorptivity, resistance, heat_capacity, stranding,
+              name)
 
-A bare overhead conductor.
+A bare overhead conductor. For one from a data sheet, see
+[`Conductor(::TransPowrACSR)`](@ref).
 
 # Keywords
 - `diameter`: outside diameter ``D_0`` (length).
@@ -27,6 +29,10 @@ A bare overhead conductor.
   [`transient_temperature`](@ref) and [`transient_rating`](@ref). For a conductor of
   several materials, sum mass per unit length times specific heat over the materials
   (IEEE 738 §4.4.7, Eq. 34), e.g. with `ConductorRating.IEEE738Equations.heat_capacity`.
+- `stranding`: optional [`Stranding`](@ref), for drawing the cross-section with
+  [`crosssection`](@ref). Its outside diameter must be within 1% of `diameter`. IEEE 738
+  does not use it.
+- `name`: optional label, e.g. `"Drake (795.0 kcmil 26/7 ACSR)"`.
 
 Emissivity and absorptivity depend on surface condition, which changes with age and
 environment (IEEE 738 §5.4), so they have no defaults.
@@ -41,15 +47,17 @@ drake = Conductor(
 )
 ```
 """
-struct Conductor{D,E,A,R,C}
+struct Conductor{D,E,A,R,C,S,N}
     diameter::D
     emissivity::E
     absorptivity::A
     resistance::R
     heat_capacity::C
+    stranding::S
+    name::N
 
     function Conductor(; diameter, emissivity, absorptivity, resistance,
-                       heat_capacity = nothing)
+                       heat_capacity = nothing, stranding = nothing, name = nothing)
         require_dimension("diameter", diameter, u"m")
         diameter > zero(diameter) || throw(DomainError(diameter, "diameter must be positive"))
         fraction("emissivity", emissivity)
@@ -66,9 +74,21 @@ struct Conductor{D,E,A,R,C}
             heat_capacity > zero(heat_capacity) || throw(DomainError(heat_capacity,
                 "heat capacity must be positive"))
         end
+        if stranding !== nothing
+            stranding isa Stranding || throw(ArgumentError(
+                "`stranding` must be a `Stranding`; got $(repr(stranding))"))
+            # 1% allows for the rounding of printed wire and outside diameters.
+            Ds = outside_diameter(stranding)
+            isapprox(Ds, diameter; rtol = 0.01) || throw(ArgumentError(
+                "`diameter` is $diameter, but the stranding's outside diameter is $Ds"))
+        end
+        if !(name === nothing || name isa AbstractString)
+            throw(ArgumentError("`name` must be a string; got $(repr(name))"))
+        end
         return new{typeof(diameter),typeof(emissivity),typeof(absorptivity),
-                   typeof(resistance),typeof(heat_capacity)}(
-            diameter, emissivity, absorptivity, resistance, heat_capacity)
+                   typeof(resistance),typeof(heat_capacity),typeof(stranding),
+                   typeof(name)}(
+            diameter, emissivity, absorptivity, resistance, heat_capacity, stranding, name)
     end
 end
 

@@ -18,6 +18,8 @@ IEEE738
 
 ```@docs
 Conductor
+Stranding
+TransPowrACSR
 Span
 spans_from_points
 GMTED2010
@@ -39,6 +41,14 @@ heat_balance
 conductor_resistance
 sun_position
 ConductorRating.solar_heat_gain
+```
+
+## Cross-sections
+
+```@docs
+crosssection
+crosssection!
+ConductorRating.strands
 ```
 
 ## Span geometry

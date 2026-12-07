@@ -3,6 +3,7 @@
 /docs/build/
 /docs/Manifest*.toml
 /docs/logo/Manifest*.toml
+/docs/figures/Manifest*.toml
 .DS_Store
 AI_LOG.md
 CLAUDE.md
