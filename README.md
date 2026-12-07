@@ -168,6 +168,9 @@ documentation recomputes this table on every docs build and explains each column
   with SolarPosition.jl.
 - `GMTED2010` looks span elevation up from USGS terrain data, which the standard leaves
   to the user.
+- `TransPowrACSR("Drake")` looks up a conductor's diameter, resistance, masses and
+  stranding on one manufacturer's ACSR data sheet, with its values as printed; the
+  standard leaves conductor data to the user.
 - **Conductor colder than the air.** Eq. (7) for natural convection raises (Ts − Ta) to
   the power 1.25, which has no real value when the conductor is colder than the air.
   This can happen in a time series when a lightly loaded line sits near air temperature
@@ -188,9 +191,9 @@ documentation recomputes this table on every docs build and explains each column
 
 Out of scope: sag-tension and clearance (their result, the maximum allowable conductor
 temperature, is an input), fault current (IEEE 738 §4.2.3), covered conductors
-(Annex F), a conductor library, reading GIS files or terrain maps, fetching weather data,
-estimating irradiance from weather data or imagery (the package uses the estimate),
-online elevation services, and power flow.
+(Annex F), conductor data beyond one cited data sheet per conductor family, reading GIS
+files or terrain maps, fetching weather data, estimating irradiance from weather data or
+imagery (the package uses the estimate), online elevation services, and power flow.
 
 ## Documentation
 

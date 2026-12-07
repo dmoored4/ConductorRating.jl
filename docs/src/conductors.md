@@ -84,6 +84,32 @@ specific heat, summed (§4.4.7, Eq. 34). IEEE 738 Table 7 gives 955 J/(kg·°C) 
 aluminum and 476 J/(kg·°C) for galvanized steel; the data sheet's cores are Class A
 galvanized [8, note 1].
 
+### From the data sheet
+
+[`TransPowrACSR`](@ref) holds the 124 ACSR conductors of the data sheet [8], from #6 AWG
+to 2515 kcmil, with every column of its tables as printed. The values are in a
+[CSV file](https://github.com/dmoored4/ConductorRating.jl/blob/main/src/data_sheets/transpowr_acsr.csv)
+that other tools can read too. Look a conductor up by code word and turn it into a
+[`Conductor`](@ref), giving the surface properties the sheet does not:
+
+```@example datasheet
+using ConductorRating, Unitful
+
+drake = Conductor(TransPowrACSR("Drake"); emissivity = 0.5, absorptivity = 0.5)
+drake.name
+```
+
+The conductor has the sheet's outside diameter and AC resistance at 25 °C and 75 °C, a
+heat capacity from its masses of aluminum and steel (IEEE 738 Table 7), and its
+[`Stranding`](@ref).
+
+Under the conditions of the sheet's note 4 (see [Ratings by voltage](@ref)), the package
+reproduces 123 of the sheet's 124 ampacities to within 1% or the sheet's rounding to 5 A;
+the test suite checks every row, along with its areas, weights, E3X ampacity and
+reactances. The exception is Sparate (#2 AWG, 7/1): the sheet gives 170 A, 7.8% below
+the 183 A computed and 15 A below Sparrow (#2 AWG, 6/1), whose diameter and resistance
+are nearly the same.
+
 ### In Julia
 
 The conductors, a configuration for each voltage, and the thermal rating of one circuit:

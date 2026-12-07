@@ -22,16 +22,18 @@ stay as the standard states them.
   conductor temperature (§4.2.1, §4.3; Eqs. 4, 5 and 34); transient thermal rating
   (§4.2.2); spans from coordinates;
   sun position from solar time (Eqs. 25–29) or from UTC or zoned time via SolarPosition.jl;
-  span elevation from the GMTED2010 terrain grid.
+  span elevation from the GMTED2010 terrain grid; ACSR conductors from the TransPowr ACSR
+  data sheet.
 - **Planned:** CIGRE TB 601 as `CIGRE601()`; measured irradiance (IEEE 738 §5.5 direct
   and diffuse, or GHI against its clear-sky value), designed together with `CIGRE601()`;
   Annex C, only if `CIGRE601()` shows both methods need it; once `CIGRE601()` exists, a
   comparison with an independent implementation over a range of conditions.
 - **Out of scope:** sag-tension and clearance (their result, the maximum allowable
   conductor temperature, is an input), fault current (§4.2.3), covered conductors
-  (Annex F), a conductor library, reading GIS files or terrain maps, fetching weather
-  data, estimating irradiance from weather data or imagery (the package uses the
-  estimate), online elevation services, power flow.
+  (Annex F), conductor data beyond one cited data sheet per conductor family (values as
+  printed), reading GIS files or terrain maps, fetching weather data, estimating
+  irradiance from weather data or imagery (the package uses the estimate), online
+  elevation services, power flow.
 - **Aim:** a package that reaches the point of having all the functionality it needs.
   Prefer leaving work to other packages over adding features.
 
@@ -40,12 +42,15 @@ stay as the standard states them.
 ```
 src/ConductorRating.jl         module, exports, includes
 src/input_checks.jl            shared checks; each returns a plain number or throws
+src/stranding.jl               Stranding (concentric layers of round wires)
 src/inputs.jl                  RatingMethod, Conductor, Span, Weather, SolarTime, UTCTime
 src/geometry.jl                span azimuth and midpoint, spans_from_points, wind angle
 src/terrain.jl                 GMTED2010: span elevation from a terrain grid
 src/common.jl                  the main functions every method implements; shared solver
 src/ieee738/IEEE738Equations.jl  submodule: one function per IEEE 738 equation
 src/ieee738/method.jl          IEEE738 <: RatingMethod and its main-function methods
+src/data_sheets/transpowr_acsr.jl  TransPowrACSR: reads the CSV beside it
+src/data_sheets/transpowr_acsr.csv the data sheet's tables, every column as printed
 ext/ConductorRatingSolarPositionExt.jl   UTCTime sun position via SolarPosition.jl
 Artifacts.toml                 GMTED2010 grids, one lazy artifact per statistic
 data/elevation/build.jl        builds those grids from USGS data (own environment)

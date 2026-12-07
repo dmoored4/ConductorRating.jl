@@ -18,6 +18,8 @@ IEEE738
 
 ```@docs
 Conductor
+Stranding
+TransPowrACSR
 Span
 spans_from_points
 GMTED2010
