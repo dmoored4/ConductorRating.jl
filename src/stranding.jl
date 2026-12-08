@@ -13,17 +13,19 @@ const FIT_TOLERANCE = 1e-3
     Stranding(; wires)
     Stranding(entry)
 
-Wires laid in concentric layers: round wires, as in AAC, AAAC and ACSR, and trapezoidal
-wires, as in TW conductors such as ACCC/TW. `Stranding(entry)` gives the stranding of a
-data-sheet entry: [`TransPowrAAC`](@ref), [`TransPowrAAAC`](@ref), [`TransPowrACSR`](@ref)
-or [`TransPowrACCC`](@ref).
+Wires laid in concentric layers: round wires, as in AAC, AAAC, ACAR and ACSR, and
+trapezoidal wires, as in TW conductors such as ACCC/TW. `Stranding(entry)` gives the
+stranding of a data-sheet entry: [`TransPowrAAC`](@ref), [`TransPowrAAAC`](@ref),
+[`TransPowrACAR`](@ref), [`TransPowrACSR`](@ref) or [`TransPowrACCC`](@ref).
 
 `wires` lists the groups of wires from the center out, each as a named tuple: round
 wires as `(material, count, diameter)`, trapezoidal wires as `(material, count,
 thickness)`.
 
 - `material`: `:aluminum`, `:aluminum_alloy`, `:steel` or `:composite` (a fiber-reinforced
-  composite core).
+  composite core). For layers of two or more materials, as in some ACAR conductors, a
+  tuple of them, such as `(:aluminum_alloy, :aluminum)`: the wires of each layer of the
+  group take them in turn, so each layer's wire count must be a multiple of their number.
 - `count`, for round wires: the number of wires in the group. They are laid in concentric
   layers, each with 6 more wires than the one beneath it, in the fewest layers whose
   wires fit around what lies beneath. The innermost group starts from one center wire
@@ -37,7 +39,8 @@ thickness)`.
   layers of different thicknesses, give a group for each.
 
 The layers are in the field `layers`, center out, each as `(material, count, diameter)`
-or `(material, count, thickness)`; the center wire is a layer of its own. Each
+or `(material, count, thickness)`, with `material` a tuple for a layer of alternating
+materials; the center wire is a layer of its own. Each
 trapezoidal wire is taken to fill its share of its layer, a sector of the ring; real
 wires leave small gaps. Compacted wires are neither round nor trapezoidal, so a
 `Stranding` cannot describe them.
@@ -58,6 +61,17 @@ trapezoidal aluminum wires, each 0.18375 in thick, around a composite core, as i
 Stranding(wires = [(material = :composite, count = 1, diameter = 0.375u"inch"),
                    (material = :aluminum, count = (7, 11), thickness = 0.18375u"inch")])
 ```
+
+1024.5 kcmil 24/13 ACAR, as in `TransPowrACAR(size = "1024.5", stranding = "24/13")`: 13
+alloy wires, filling the center wire, the next layer and every other wire of the third,
+under 24 aluminum wires:
+
+```julia
+d = 0.1664u"inch"
+Stranding(wires = [(material = :aluminum_alloy, count = 7, diameter = d),
+                   (material = (:aluminum_alloy, :aluminum), count = (12,), diameter = d),
+                   (material = :aluminum, count = (18,), diameter = d)])
+```
 """
 struct Stranding{L}
     layers::L
@@ -77,6 +91,7 @@ struct Stranding{L}
                                         "give the wires beneath them first"))
                 end
                 for n in (count isa Integer ? (count,) : count)
+                    check_alternation(material, n)
                     push!(layers, (material = material, count = n, thickness = t))
                     R += t
                 end
@@ -85,6 +100,7 @@ struct Stranding{L}
             d = group.diameter
             counts = count isa Integer ? layer_counts(count, d, R) : count
             for n in counts
+                check_alternation(material, n)
                 r = pitch_radius(n, d, R)
                 if n > 1 && d > 2r * sin(π / n) * (1 + FIT_TOLERANCE)
                     throw(ArgumentError("$n $material wires of diameter $d do not fit " *
@@ -111,8 +127,10 @@ function wire_group(group)
                             "got $(repr(group))"))
     end
     (; material, count) = group
-    if !(material in STRAND_MATERIALS)
-        throw(ArgumentError("`material` must be one of $(join(STRAND_MATERIALS, ", ")); " *
+    materials = material isa Tuple ? material : (material,)
+    if isempty(materials) || !all(m -> m isa Symbol && m in STRAND_MATERIALS, materials)
+        throw(ArgumentError("`material` must be one of $(join(STRAND_MATERIALS, ", ")), " *
+                            "or a tuple of them for alternating wires; " *
                             "got $(repr(material))"))
     end
     counts = count isa Integer ? (count,) : count
@@ -126,6 +144,22 @@ function wire_group(group)
     size > zero(size) || throw(DomainError(size, "$name must be positive"))
     return material, count
 end
+
+# A layer of `n` wires can take the materials of a tuple in turn only if `n` is a
+# multiple of their number.
+function check_alternation(material, n)
+    material isa Tuple || return nothing
+    if n % length(material) != 0
+        throw(ArgumentError("$n wires cannot alternate evenly between " *
+                            "$(join(material, ", ")); give a layer whose wire count is " *
+                            "a multiple of $(length(material))"))
+    end
+    return nothing
+end
+
+# The material of the `j`th wire of a layer, counted from 1.
+wire_material(material::Symbol, j) = material
+wire_material(material::Tuple, j) = material[mod1(j, length(material))]
 
 # Radius of the circle through the centers of a layer of `n` wires of diameter `d` laid
 # on outer radius `R` (`nothing` for the innermost layer, whose wires touch each other).
@@ -179,7 +213,8 @@ which fills the sector of its layer between `inner_radius` and `outer_radius` an
 the two `angles` (radians, counterclockwise from the ``+x`` axis); its `x` and `y` are the
 middle of that sector. Wires are listed layer by layer from the center out, and
 counterclockwise within each layer from the ``+x`` axis; every other layer is turned by
-half a wire, as the alternating lay direction of real conductors staggers them.
+half a wire, as the alternating lay direction of real conductors staggers them. In a
+layer of alternating materials, the first wire takes the first material.
 """
 function strands(stranding::Stranding)
     wires = []
@@ -191,17 +226,18 @@ function strands(stranding::Stranding)
         if haskey(layer, :thickness)
             r1, r2 = R, R + layer.thickness
             r = (r1 + r2) / 2
-            for θ in angles
-                push!(wires, (; layer = k, material, x = r * cos(θ), y = r * sin(θ),
+            for (j, θ) in enumerate(angles)
+                push!(wires, (; layer = k, material = wire_material(material, j),
+                              x = r * cos(θ), y = r * sin(θ),
                               inner_radius = r1, outer_radius = r2,
                               angles = (θ - π / count, θ + π / count)))
             end
         else
             (; diameter) = layer
             r = pitch_radius(count, diameter, R)
-            for θ in angles
-                push!(wires, (; layer = k, material, x = r * cos(θ), y = r * sin(θ),
-                              diameter))
+            for (j, θ) in enumerate(angles)
+                push!(wires, (; layer = k, material = wire_material(material, j),
+                              x = r * cos(θ), y = r * sin(θ), diameter))
             end
         end
         R = outer_radius(layer, R)

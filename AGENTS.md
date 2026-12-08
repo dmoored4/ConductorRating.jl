@@ -22,8 +22,8 @@ stay as the standard states them.
   conductor temperature (§4.2.1, §4.3; Eqs. 4, 5 and 34); transient thermal rating
   (§4.2.2); spans from coordinates;
   sun position from solar time (Eqs. 25–29) or from UTC or zoned time via SolarPosition.jl;
-  span elevation from the GMTED2010 terrain grid; AAC, AAAC, ACSR and ACCC/TW conductors
-  from the TransPowr data sheets; cross-section drawing with Makie.
+  span elevation from the GMTED2010 terrain grid; AAC, AAAC, ACAR, ACSR and ACCC/TW
+  conductors from the TransPowr data sheets; cross-section drawing with Makie.
 - **Planned:** CIGRE TB 601 as `CIGRE601()`; measured irradiance (IEEE 738 §5.5 direct
   and diffuse, or GHI against its clear-sky value), designed together with `CIGRE601()`;
   Annex C, only if `CIGRE601()` shows both methods need it; once `CIGRE601()` exists, a
@@ -43,7 +43,7 @@ stay as the standard states them.
 src/ConductorRating.jl         module, exports, includes
 src/input_checks.jl            shared checks; each returns a plain number or throws
 src/stranding.jl               Stranding (concentric layers of round or trapezoidal
-                               wires); crosssection
+                               wires, of one material or alternating ones); crosssection
 src/inputs.jl                  RatingMethod, Conductor, Span, Weather, SolarTime, UTCTime
 src/geometry.jl                span azimuth and midpoint, spans_from_points, wind angle
 src/terrain.jl                 GMTED2010: span elevation from a terrain grid
@@ -51,9 +51,9 @@ src/common.jl                  the main functions every method implements; share
 src/ieee738/IEEE738Equations.jl  submodule: one function per IEEE 738 equation
 src/ieee738/method.jl          IEEE738 <: RatingMethod and its main-function methods
 src/data_sheets/data_sheets.jl     shared by the readers: CSV rows, code-word lookup
-src/data_sheets/transpowr_*.jl     TransPowrAAC, TransPowrAAAC, TransPowrACSR,
-                                   TransPowrACCC: each reads the CSV of the same name
-                                   beside it
+src/data_sheets/transpowr_*.jl     TransPowrAAC, TransPowrAAAC, TransPowrACAR,
+                                   TransPowrACSR, TransPowrACCC: each reads the CSV of
+                                   the same name beside it
 src/data_sheets/transpowr_*.csv    each data sheet's tables, every column as printed
 ext/ConductorRatingSolarPositionExt.jl   UTCTime sun position via SolarPosition.jl
 ext/ConductorRatingMakieExt.jl crosssection: Makie recipe for a conductor's wires

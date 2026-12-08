@@ -1,4 +1,5 @@
-# Concentric-lay stranding and the TransPowr AAC, AAAC, ACSR and ACCC/TW data sheets.
+# Concentric-lay stranding and the TransPowr AAC, AAAC, ACAR, ACSR and ACCC/TW data
+# sheets.
 
 const CR = ConductorRating
 inch = u"inch"
@@ -35,6 +36,33 @@ drake_wires = [(material = :steel, count = 7, diameter = 0.1360inch),
     @test [layer.count for layer in grouse.layers] == [1, 8]
     alloy = Stranding(wires = [(material = :aluminum_alloy, count = 19, diameter = 3u"mm")])
     @test [layer.count for layer in alloy.layers] == [1, 6, 12]
+end
+
+@testset "Alternating materials" begin
+    d = 0.1664inch
+    core = (material = :aluminum_alloy, count = 7, diameter = d)
+    mixed = (material = (:aluminum_alloy, :aluminum), count = (12,), diameter = d)
+    outer = (material = :aluminum, count = (18,), diameter = d)
+    s = Stranding(wires = [core, mixed, outer])
+    @test s.layers[3] == (material = (:aluminum_alloy, :aluminum), count = 12, diameter = d)
+    @test CR.outside_diameter(s) ≈ 7d
+    wires = CR.strands(s)
+    @test [wire.material for wire in wires if wire.layer == 3] ==
+          repeat([:aluminum_alloy, :aluminum], 6)
+    @test count(wire -> wire.material === :aluminum_alloy, wires) == 13
+    # Trapezoidal wires alternate the same way.
+    tw = Stranding(wires = [core, (material = (:aluminum, :steel), count = 10,
+                                   thickness = d)])
+    @test [wire.material for wire in CR.strands(tw) if wire.layer == 3] ==
+          repeat([:aluminum, :steel], 5)
+
+    # 11 wires cannot alternate between two materials.
+    @test_throws ArgumentError Stranding(wires = [core, (; mixed..., count = (11,))])
+    @test_throws ArgumentError Stranding(wires = [core, (; mixed..., material = ())])
+    @test_throws ArgumentError Stranding(wires = [core, (; mixed...,
+                                                         material = (:aluminum, :copper))])
+    @test_throws ArgumentError Stranding(wires = [core, (; mixed...,
+                                                         material = [:aluminum, :steel])])
 end
 
 @testset "Trapezoidal stranding" begin
@@ -207,6 +235,55 @@ end
                                          specific_heat = 900)
 end
 
+@testset "TransPowr ACAR data sheet" begin
+    acar = TransPowrACAR(size = "1024.5", stranding = "24/13")
+    @test acar.size == "1024.5"
+    @test acar.aluminum_wires == (24 => 0.1664inch)
+    @test acar.alloy_wires == (13 => 0.1664inch)
+    @test acar.outside_diameter == 1.165inch
+    @test acar.mass ≈ 959u"lb" / 1000u"ft"
+    @test acar.alloy_mass_percent ≈ 35.02u"percent"
+    @test acar.ac_resistance_75 ≈ 0.0220u"Ω" / 1000u"ft"
+    @test acar.ampacity == 1010u"A"
+    @test TransPowrACAR(size = "1024.5", stranding = "30/7").ampacity == 1020u"A"
+    @test_throws ArgumentError TransPowrACAR(size = "1024.5", stranding = "13/24")
+    @test_throws ArgumentError TransPowrACAR(size = 1024.5, stranding = "24/13")
+    @test_throws UndefKeywordError TransPowrACAR(size = "1024.5")
+    @test length(CR.TRANSPOWR_ACAR) == 29
+
+    # Slightly smaller than 2500 kcmil AAC Lupine and more resistive, both of which lower
+    # the rating, yet rated higher; see "TransPowr rows are consistent".
+    lupine = TransPowrAAC("Lupine")
+    big = TransPowrACAR(size = "2493.0", stranding = "72/19")
+    @test big.outside_diameter < lupine.outside_diameter
+    @test big.ac_resistance_75 > lupine.ac_resistance_75
+    @test big.ampacity > lupine.ampacity
+
+    # The alloy wires fill the center; in 24/13 and 15/4 they alternate with aluminum
+    # wires in the layer they half fill, as the sheet's drawings show.
+    s = Stranding(acar)
+    @test [layer.count for layer in s.layers] == [1, 6, 12, 18]
+    @test [layer.material for layer in s.layers] ==
+          [:aluminum_alloy, :aluminum_alloy, (:aluminum_alloy, :aluminum), :aluminum]
+    fifteen_four = Stranding(TransPowrACAR(size = "503.6", stranding = "15/4"))
+    @test [layer.material for layer in fifteen_four.layers] ==
+          [:aluminum_alloy, (:aluminum_alloy, :aluminum), :aluminum]
+    thirty_seven = Stranding(TransPowrACAR(size = "1024.5", stranding = "30/7"))
+    @test [layer.material for layer in thirty_seven.layers] ==
+          [:aluminum_alloy, :aluminum_alloy, :aluminum, :aluminum]
+
+    # Table 7 has no specific heat for aluminum alloy.
+    c = Conductor(acar; emissivity = 0.5, absorptivity = 0.5)
+    @test c.name == "1024.5 kcmil 24/13 ACAR"
+    @test c.diameter == 1.165inch
+    @test c.heat_capacity === nothing
+    Cp = 900u"J/(kg*K)"  # illustrative, not a value for the alloy
+    c = Conductor(acar; emissivity = 0.5, absorptivity = 0.5, alloy_specific_heat = Cp)
+    @test c.heat_capacity ≈ acar.mass * (0.6498 * 955u"J/(kg*K)" + 0.3502 * Cp)
+    @test_throws ArgumentError Conductor(acar; emissivity = 0.5, absorptivity = 0.5,
+                                         alloy_specific_heat = 900)
+end
+
 @testset "TransPowr ACCC/TW data sheet" begin
     drake = TransPowrACCC("drake")
     @test drake.code_word == "Drake"
@@ -274,7 +351,8 @@ end
 
 # Checks each row's columns against each other, which catches most transcription errors.
 @testset "TransPowr rows are consistent" begin
-    # The sheets' ampacity notes (ACSR and ACCC/TW note 4, AAC note 2, AAAC note 5):
+    # The sheets' ampacity notes (ACSR and ACCC/TW note 4, AAC note 2, ACAR note 3, AAAC
+    # note 5):
     # 75 °C (and 180 °C for ACCC/TW), 25 °C air, 2 ft/s crosswind, 30° N, sea level,
     # East-West line, clear atmosphere, noon on July 1 (taken as solar noon); ε = α = 0.5
     # for a standard conductor, ε = 0.9 and α = 0.2 for E3X.
@@ -294,7 +372,7 @@ end
     inductive_reactance(e) = ω * μ0 / 2π * log(1u"ft" / e.gmr)
     capacitive_reactance(e) = log(1u"ft" / (e.outside_diameter / 2)) / (ω * 2π * ε0)
     sheets = ((TransPowrAAC, CR.TRANSPOWR_AAC), (TransPowrAAAC, CR.TRANSPOWR_AAAC),
-              (TransPowrACSR, CR.TRANSPOWR_ACSR))
+              (TransPowrACAR, CR.TRANSPOWR_ACAR), (TransPowrACSR, CR.TRANSPOWR_ACSR))
     @testset "$T" for (T, rows) in sheets
         for row in rows
             e = CR.data_sheet_entry(T, row)
@@ -314,13 +392,34 @@ end
                 @test e.aluminum_mass / e.mass ≈ e.aluminum_mass_percent atol = 0.002
                 @test e.rated_strength_ga2 < e.rated_strength_ga3 < e.rated_strength_ga5
             end
-            e.code_word == "-None-" && continue
-            if e.code_word == "Sparate"
+            if e isa TransPowrACAR
+                @test last(e.aluminum_wires) == last(e.alloy_wires)
+                @test area(e.aluminum_wires) ≈ e.aluminum_area rtol = 0.002
+                @test e.aluminum_mass_percent + e.alloy_mass_percent ≈
+                      100u"percent" atol = 0.02u"percent"
+                wires = CR.strands(stranding)
+                @test count(wire -> wire.material === :aluminum_alloy, wires) ==
+                      first(e.alloy_wires)
+            end
+            code_word = e isa TransPowrACAR ? nothing : e.code_word  # ACAR has none
+            code_word == "-None-" && continue
+            if code_word == "Sparate"
                 # The sheet's 170 A is 7.8% below the 183 A computed, and 15 A below
                 # Sparrow (#2 6/1, 185 A), whose diameter and resistance are nearly the
                 # same; its E3X ampacity is 15 A below Sparrow's too. Left as printed.
                 @test ustrip(u"A", rating(e, 0.5, 0.5)) ≈ 183.3 atol = 0.1
                 @test ustrip(u"A", rating(e, 0.9, 0.2)) ≈ 198.6 atol = 0.1
+            elseif e isa TransPowrACAR
+                # The sheet's ACAR ampacities are 0.2% to 4.2% above those computed from
+                # its own diameters and resistances, more so for larger conductors; the
+                # other sheets' are not. 2493 kcmil 72/19 ACAR (1.821 in, 0.0099 Ω/kft at
+                # 75 °C) is rated 1750 A, but 2500 kcmil AAC Lupine (1.823 in,
+                # 0.00963 Ω/kft) only 1710 A, although less resistance at the same
+                # diameter can only raise the rating. Left as printed.
+                for (computed, printed) in ((rating(e, 0.5, 0.5), e.ampacity),
+                                            (rating(e, 0.9, 0.2), e.ampacity_e3x))
+                    @test -0.045 < computed / printed - 1 < 0.005
+                end
             else
                 # Ampacities are printed to the nearest 5 A.
                 @test rating(e, 0.5, 0.5) ≈ e.ampacity atol = 2.5u"A" rtol = 0.012

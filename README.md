@@ -170,8 +170,8 @@ documentation recomputes this table on every docs build and explains each column
   to the user.
 - `TransPowrACSR("Drake")` looks up a conductor's diameter, resistance, masses and
   stranding on one manufacturer's ACSR data sheet, with its values as printed;
-  `TransPowrAAC`, `TransPowrAAAC` and `TransPowrACCC` do the same for its AAC, AAAC and
-  ACCC/TW sheets. The standard leaves conductor data to the user. One value is not
+  `TransPowrAAC`, `TransPowrAAAC`, `TransPowrACAR` and `TransPowrACCC` do the same for
+  its AAC, AAAC, ACAR and ACCC/TW sheets. The standard leaves conductor data to the user. One value is not
   printed: the ACCC/TW sheet rates up to 180 °C but gives resistance at 25 °C and 75 °C
   only, so the resistance at 200 °C extends that line. `crosssection` draws a
   conductor's round and trapezoidal wires with Makie.

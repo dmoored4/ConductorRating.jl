@@ -49,6 +49,36 @@ as on this sheet (resistance note 4, ampacity note 5, reactances note 6):
 | `equivalent_acsr_size` | equivalent ACSR size (note 2), such as `795.0 (Drake)` |
 | `equivalent_aac_size` | equivalent AAC size (note 3) |
 
+## transpowr_acar.csv
+
+General Cable (Prysmian), "TransPowr ACAR Bare Overhead Conductor (US)", data sheet,
+tables dated 6/2018, PDF of September 2020, accessed 8 December 2026; the link is in the
+`TransPowrACAR` docstring.
+
+One row per row of the sheet, in its order: 29 ACAR conductors, 503.6 kcmil to
+2493 kcmil, with no code words; most sizes come in two strandings. Each row joins the
+sheet's mechanical and electrical tables, which agree on the columns they share. Values
+are as printed, trailing zeros included; the percent signs and the standard-package
+columns (reel, package weight and length) are left out. Where the alloy wires lie is not
+in the tables; `transpowr_acar.jl` places them as the sheet's text and drawings describe.
+
+| Column | Sheet's column |
+|:--|:--|
+| `size` | size, kcmil |
+| `aluminum_wires`, `aluminum_wire_diameter_in` | stranding, aluminum: number x diameter |
+| `alloy_wires`, `alloy_wire_diameter_in` | stranding, alloy: number x diameter |
+| `area_total_in2`, `area_aluminum_in2` | cross-section, total and aluminum |
+| `outside_diameter_in` | O.D. |
+| `weight_total_lb_per_kft` | approximate weight (note 1) |
+| `weight_aluminum_percent`, `weight_alloy_percent` | percent by weight |
+| `rated_strength_lb` | rated strength |
+| `resistance_dc_20c_ohm_per_kft` | resistance, dc at 20 °C (note 2) |
+| `resistance_ac_25c_ohm_per_kft`, `resistance_ac_75c_ohm_per_kft` | resistance, ac at 25 °C and 75 °C (note 2) |
+| `ampacity_75c_a`, `ampacity_75c_e3x_a` | ampacity at 75 °C, standard and E3X (note 3) |
+| `gmr_ft` | geometric mean radius |
+| `inductive_reactance_ohm_per_kft` | inductive reactance (note 4) |
+| `capacitive_reactance_megaohm_kft` | capacitive reactance (note 4); the sheet labels it MΩ/kft |
+
 ## transpowr_accc.csv
 
 General Cable (Prysmian), "TransPowr ACCC/TW Bare Overhead Conductor (Canada)", data
@@ -116,7 +146,9 @@ signs are dropped. The column names give the units:
 
 The test suite checks every row of every sheet against itself (stranding against outside
 diameter and areas, component weights against totals, resistances and ampacity against
-each other), which catches most transcription errors.
+each other), which catches most transcription errors. The ACAR sheet's ampacities run
+0.2% to 4.2% above those computed from its own diameters and resistances; the tests
+allow for this and say why.
 
 Edit these files in a text editor. Spreadsheet programs can rewrite values when saving,
 for example `1/0` as a date or `0.1360` as `0.136`.

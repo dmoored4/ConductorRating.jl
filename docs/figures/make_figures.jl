@@ -39,20 +39,25 @@ function cross_sections()
     return fig
 end
 
-# One conductor from each data sheet, to one scale: AAC Arbutus, AAAC Greeley (which has
-# Drake's outside diameter), ACSR Drake and ACCC/TW Drake, drawn from the data-sheet
-# entries.
+# One conductor from each data sheet, to one scale: AAC Arbutus; AAAC Greeley and
+# 927.2 kcmil 24/13 ACAR, both with Drake's outside diameter; ACSR Drake; and ACCC/TW
+# Drake, drawn from the data-sheet entries.
 function families()
-    entries = [TransPowrAAC("Arbutus"), TransPowrAAAC("Greeley"), TransPowrACSR("Drake"),
-               TransPowrACCC("Drake")]
-    fig = Figure(size = (900, 350))
+    entries = [("AAC", TransPowrAAC("Arbutus")), ("AAAC", TransPowrAAAC("Greeley")),
+               ("ACAR", TransPowrACAR(size = "927.2", stranding = "24/13")),
+               ("ACSR", TransPowrACSR("Drake")), ("ACCC/TW", TransPowrACCC("Drake"))]
+    fig = Figure(size = (1100, 370))
     axes = Axis[]
     plt = nothing
-    for (i, entry) in enumerate(entries)
+    for (i, (family, entry)) in enumerate(entries)
         name = Conductor(entry; emissivity = 0.5, absorptivity = 0.5).name
+        # "Drake (795.0 kcmil 26/7 ACSR)" becomes "Drake, 795.0 kcmil 26/7"; ACAR has no
+        # code word.
+        m = match(r"^(.*) \((.*) \S+\)$", name)
+        label = m === nothing ? replace(name, " $family" => "") : "$(m[1]), $(m[2])"
         D0 = round(ustrip(u"mm", entry.outside_diameter); digits = 1)
-        ax = Axis(fig[1, i]; aspect = DataAspect(), title = entry.code_word,
-                  subtitle = "$(match(r"\((.*)\)", name)[1])\nØ $D0 mm")
+        ax = Axis(fig[1, i]; aspect = DataAspect(), title = family,
+                  subtitle = "$label\nØ $D0 mm")
         hidedecorations!(ax)
         hidespines!(ax)
         plt = crosssection!(ax, entry)
@@ -63,7 +68,7 @@ function families()
                              strokecolor = :black, strokewidth = 0.5)
                for color in (plt.aluminumcolor[], plt.alloycolor[], plt.steelcolor[],
                              plt.compositecolor[])]
-    Legend(fig[2, 1:4], markers, ["Aluminum", "Aluminum alloy", "Steel", "Composite"];
+    Legend(fig[2, 1:5], markers, ["Aluminum", "Aluminum alloy", "Steel", "Composite"];
            orientation = :horizontal, framevisible = false)
     return fig
 end

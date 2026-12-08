@@ -129,6 +129,27 @@ IEEE 738 Table 7. Table 7 gives none for aluminum alloy, and neither does the da
 so an AAAC conductor has a heat capacity only if `specific_heat` is given, from the
 conductor manufacturer as §4.4.7 directs; without it, transient calculations throw.
 
+[`TransPowrACAR`](@ref) holds the same manufacturer's data sheet for aluminum conductor,
+alloy-reinforced (ACAR: aluminum 1350-H19 wires around aluminum alloy 6201-T81 wires)
+[15]: 29 conductors from 503.6 kcmil to 2493 kcmil. The sheet gives no code words, so a
+conductor is found by its size and stranding, the numbers of aluminum and alloy wires:
+
+```@example datasheet
+acar = Conductor(TransPowrACAR(size = "1024.5", stranding = "24/13");
+                 emissivity = 0.5, absorptivity = 0.5)
+acar.name
+```
+
+The alloy wires fill the layers from the center out; where they fill half a layer, as in
+24/13, they alternate with aluminum wires in it, as the sheet's drawings show. As for
+AAAC, the heat capacity needs the alloy's specific heat, here `alloy_specific_heat`.
+Unlike the other sheets', the ACAR sheet's ampacities are not reproduced: they are 0.2%
+to 4.2% above those computed from its own diameters and resistances, more so for larger
+conductors. For example, it rates 2493 kcmil 72/19 ACAR (1.821 in, 0.0099 Ω/1000 ft at
+75 °C) at 1750 A, while the AAC sheet rates 2500 kcmil AAC Lupine, slightly larger and
+less resistive (1.823 in, 0.00963 Ω/1000 ft), at 1710 A. The package's ratings follow
+from the printed diameters and resistances.
+
 [`TransPowrACCC`](@ref) holds the same manufacturer's data sheet for aluminum conductor,
 composite core, with trapezoidal wires (ACCC/TW) [14]: 29 conductors from 383 kcmil to
 2741 kcmil, many with the outside diameter of an ACSR conductor. The sheet gives
@@ -336,3 +357,7 @@ Markdown.parse(table) # hide
     sheet, construction drawings, mechanical and electrical properties tables and notes
     1–5, accessed 7 December 2026,
     <https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20ACCC%C2%AE-TW%20Bare%20Overhead%20Conductor%20%28Canada%29.pdf>.
+15. General Cable (Prysmian), "TransPowr ACAR Bare Overhead Conductor (US)", data sheet,
+    construction drawings, mechanical and electrical properties tables and notes 1–4,
+    accessed 8 December 2026,
+    <https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20ACAR%20Bare%20Overhead%20Conductor%20%28US%29.pdf>.

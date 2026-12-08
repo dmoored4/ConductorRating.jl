@@ -46,11 +46,13 @@ end
 fig
 ```
 
-One conductor from each data sheet, to one scale: AAC Arbutus, AAAC Greeley, which has
-the outside diameter of ACSR Drake, Drake, and ACCC/TW Drake, whose trapezoidal wires
-around a composite core give 29% more aluminum in about the same diameter:
+One conductor from each data sheet, to one scale: AAC Arbutus; AAAC Greeley and
+927.2 kcmil 24/13 ACAR, both with the outside diameter of ACSR Drake; Drake; and ACCC/TW
+Drake, whose trapezoidal wires around a composite core give 29% more aluminum in about
+the same diameter. In the ACAR conductor, alloy and aluminum wires alternate in the third
+layer:
 
-![Cross-sections of AAC Arbutus, AAAC Greeley, ACSR Drake and ACCC/TW Drake](assets/families.svg)
+![Cross-sections of AAC Arbutus, AAAC Greeley, 927.2 kcmil 24/13 ACAR, ACSR Drake and ACCC/TW Drake](assets/families.svg)
 
 `aluminumcolor`, `alloycolor`, `steelcolor` and `compositecolor` change the material
 colors, and a
@@ -123,3 +125,6 @@ text!(ax, centers; text = string.(eachindex(wires)), align = (:center, :center))
   other shaped-wire conductors cannot be drawn.
 - **Four materials.** Aluminum, aluminum alloy, steel and composite (a fiber-reinforced
   core, as in ACCC). Aluminum-clad steel is not among them.
+- **Mixed layers alternate.** A layer of two or more materials, as in some ACAR
+  conductors, takes them in turn around the layer; other arrangements cannot be
+  described.

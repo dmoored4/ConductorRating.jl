@@ -21,10 +21,12 @@ Conductor
 Stranding
 TransPowrAAC
 TransPowrAAAC
+TransPowrACAR
 TransPowrACSR
 TransPowrACCC
 Conductor(::TransPowrAAC)
 Conductor(::TransPowrAAAC)
+Conductor(::TransPowrACAR)
 Conductor(::TransPowrACSR)
 Conductor(::TransPowrACCC)
 Span
