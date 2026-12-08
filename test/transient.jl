@@ -108,6 +108,22 @@ end
     @test rating(5u"minute") > rating(15u"minute") > rating(1u"hr")
     @test rating(5u"hr") ≈ steady_state_rating(IEEE738(), TRANSIENT_SPAN, EXAMPLE_WEATHER,
                                                EXAMPLE_TIME, 125u"°C") rtol = 1e-6
+
+    # A rating up to 100 °C needs no R(200 °C) (Eq. 33), even though trial currents above
+    # the rating heat the conductor past 100 °C.
+    drake = Conductor(; diameter = DRAKE.diameter, emissivity = 0.8, absorptivity = 0.8,
+                      resistance = DRAKE.resistance, heat_capacity = mCp)
+    span = Span(conductor = drake, azimuth = 90u"°", latitude = 30u"°", elevation = 0u"m")
+    I = transient_rating(IEEE738(), span, EXAMPLE_WEATHER, EXAMPLE_TIME, 100u"°C",
+                         75u"°C", 15u"minute")
+    @test ustrip(u"°C", transient_temperature(IEEE738(), span, EXAMPLE_WEATHER,
+        EXAMPLE_TIME, I, 75u"°C", 15u"minute")) ≈ 100 atol = 1e-6
+    @test I == transient_rating(IEEE738(), TRANSIENT_SPAN, EXAMPLE_WEATHER, EXAMPLE_TIME,
+                                100u"°C", 75u"°C", 15u"minute")
+    # Above 100 °C it is needed.
+    @test_throws ArgumentError transient_rating(IEEE738(), span, EXAMPLE_WEATHER,
+                                                EXAMPLE_TIME, 125u"°C", 100u"°C",
+                                                15u"minute")
 end
 
 @testset "§4.6.5 dynamic temperature" begin

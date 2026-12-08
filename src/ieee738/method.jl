@@ -235,7 +235,9 @@ end
 
 IEEE 738 transient thermal rating (§4.2.2): [`transient_temperature`](@ref) is repeated
 for currents found by bisection until the conductor reaches `maximum_temperature` at the
-end of `duration`.
+end of `duration`. Like the temperatures it passes through, a maximum up to 100 °C needs
+the conductor's resistance at 25 °C and 75 °C only, and one above 100 °C also needs it at
+200 °C (§4.4.6, Eq. 33).
 
 To start from steady state at a pre-load current, as the §4.6.4 example does, take
 `initial_temperature` from [`steady_state_temperature`](@ref).
@@ -250,10 +252,19 @@ function transient_rating(method::IEEE738, span, weather, time, maximum_temperat
             "the maximum temperature comes first"))
     end
     ustrip(u"s", duration) > 0 || throw(DomainError(duration, "duration must be positive"))
+    n, Δt = equal_time_steps(duration, time_step)
 
+    # With current and weather fixed, the temperature moves steadily toward its steady
+    # state, so once above the maximum it stays above it, and stepping stops there. Trial
+    # currents above the rating would otherwise heat the conductor past 100 °C, where
+    # Eq. (33) needs R(200 °C), which a rating up to 100 °C does not.
     function excess_temperature(I)
-        T = transient_temperature(method, span, weather, time, I * u"A",
-                                  initial_temperature, duration; time_step)
+        T = initial_temperature
+        for _ in 1:n
+            T = transient_temperature(method, span, weather, time, I * u"A", T, Δt;
+                                      time_step = Δt)
+            ustrip(u"°C", T) > Tmax && break
+        end
         return ustrip(u"°C", T) - Tmax
     end
 
