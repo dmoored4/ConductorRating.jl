@@ -77,7 +77,7 @@ one- and three-layer designs, the AC resistance approximates the magnetic core e
 
 Resistance at 25 °C and 75 °C covers ratings and transient temperatures up to 100 °C;
 above that, IEEE 738 needs the resistance at 200 °C (§4.4.6), which the data sheet does
-not give.
+not give. See [Resistance and temperature](@ref).
 
 Heat capacity, needed only for transient temperatures, is each material's mass times its
 specific heat, summed (§4.4.7, Eq. 34). IEEE 738 Table 7 gives 955 J/(kg·°C) for
@@ -184,6 +184,32 @@ Falcon, with the layers equally thick, as the drawings show them.
 
 [Plotting](plotting.md) shows how to draw a conductor's cross-section.
 
+### Resistance and temperature
+
+IEEE 738 takes a conductor's resistance to change linearly between two tabulated values
+(§4.4.6, Eq. 33). Which two depends on the temperature: up to 100 °C, the values at 25 °C
+and 75 °C; above 100 °C, those at 25 °C and 200 °C, unless the conductor manufacturer
+directs otherwise. The resistance used, which [`conductor_resistance`](@ref) returns,
+therefore follows one line up to 100 °C and the other above it. The resistance of most
+metals rises a little faster than linearly with temperature, so a line slightly
+overstates resistance between its two points and understates it beyond them (§4.4.6.1);
+switching lines at 100 °C limits how far either is extended.
+
+![Resistance against conductor temperature for ACSR Drake, ACCC/TW Drake and an illustrative case](assets/resistance_curves.svg)
+
+- **ACSR Drake** [8], like the AAC, AAAC and ACAR conductors, has values at 25 °C and
+  75 °C only. Ratings and temperatures up to 100 °C use their line; above 100 °C the
+  package throws, naming the missing resistance at 200 °C.
+- **ACCC/TW Drake** [14] has a 200 °C value that extends its 25–75 °C line (see
+  [From data sheets](@ref)), as the standard's §4.6.3 example assumes for ACSR Drake. The
+  two lines coincide, and the resistance follows one line up to 200 °C.
+- **Illustrative:** ACSR Drake with an invented 200 °C value, 10% above its 25–75 °C
+  line, exaggerated to make the effect visible. Where a conductor's 200 °C value lies off
+  that line, the two lines differ, and the resistance used jumps at 100 °C, where Eq. (33)
+  changes lines. A rating just above 100 °C can then be lower than one just below it.
+
+The figure is drawn by `docs/figures/make_figures.jl`, not when these docs are built.
+
 ### In Julia
 
 The conductors, a configuration for each voltage, and the thermal rating of one circuit:
@@ -276,6 +302,16 @@ table = header * join(lines, "\n")
 ```@example conductors
 Markdown.parse(table) # hide
 ```
+
+The same circuits in MW at unity power factor, next to the ACCC/TW conductors of the same
+code word, which the ACCC/TW sheet lists as equivalents of those ACSR sizes [14], at
+180 °C, the highest temperature it rates them for. Under these conditions, each ACCC/TW
+conductor at 180 °C carries 1.7 to 2 times as much as the ACSR conductor at 75 °C; the
+other limits in [Background](@ref) still apply. The ACCC/TW sheet has no conductor named
+Tern. The figure is drawn by `docs/figures/make_figures.jl`, not when these docs are
+built.
+
+![Thermal rating of one circuit for each configuration, in MW: ACSR at 75 °C and ACCC/TW at 180 °C](assets/ratings_by_voltage.svg)
 
 ### Choices left to the user
 
