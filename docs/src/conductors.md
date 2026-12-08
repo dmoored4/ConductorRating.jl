@@ -84,7 +84,7 @@ specific heat, summed (§4.4.7, Eq. 34). IEEE 738 Table 7 gives 955 J/(kg·°C) 
 aluminum and 476 J/(kg·°C) for galvanized steel; the data sheet's cores are Class A
 galvanized [8, note 1].
 
-### From the data sheet
+### From data sheets
 
 [`TransPowrACSR`](@ref) holds the 124 ACSR conductors of the data sheet [8], from #6 AWG
 to 2515 kcmil, with every column of its tables as printed. The values are in a
@@ -109,6 +109,57 @@ the test suite checks every row, along with its areas, weights, E3X ampacity and
 reactances. The exception is Sparate (#2 AWG, 7/1): the sheet gives 170 A, 7.8% below
 the 183 A computed and 15 A below Sparrow (#2 AWG, 6/1), whose diameter and resistance
 are nearly the same.
+
+[`TransPowrAAC`](@ref) and [`TransPowrAAAC`](@ref) hold the same manufacturer's data
+sheets for all-aluminum conductors (AAC, aluminum 1350-H19) [12] and all-aluminum-alloy
+conductors (AAAC, alloy 6201-T81) [13]: 50 AAC conductors from #6 AWG to 3500 kcmil, and
+14 AAAC conductors from 30.6 kcmil to 927.2 kcmil, each with the outside diameter of an
+ACSR conductor. Their ampacities assume the same conditions as the ACSR sheet's, and the
+package reproduces all of them, standard and E3X, to within 1% or the sheet's rounding to
+5 A.
+
+```@example datasheet
+arbutus = Conductor(TransPowrAAC("Arbutus"); emissivity = 0.5, absorptivity = 0.5)
+greeley = Conductor(TransPowrAAAC("Greeley"); emissivity = 0.5, absorptivity = 0.5)
+arbutus.name, greeley.name
+```
+
+An AAC conductor's heat capacity comes from its mass and the specific heat of aluminum in
+IEEE 738 Table 7. Table 7 gives none for aluminum alloy, and neither does the data sheet,
+so an AAAC conductor has a heat capacity only if `specific_heat` is given, from the
+conductor manufacturer as §4.4.7 directs; without it, transient calculations throw.
+
+[`TransPowrACCC`](@ref) holds the same manufacturer's data sheet for aluminum conductor,
+composite core, with trapezoidal wires (ACCC/TW) [14]: 29 conductors from 383 kcmil to
+2741 kcmil, many with the outside diameter of an ACSR conductor. The sheet gives
+ampacities at 75 °C and at 180 °C, the highest temperature it rates ACCC/TW for, and the
+package reproduces all of them, standard and E3X, to within 1% or the sheet's rounding to
+5 A.
+
+```@example datasheet
+drake_accc = Conductor(TransPowrACCC("Drake"); emissivity = 0.5, absorptivity = 0.5)
+drake_accc.name
+```
+
+The sheet prints resistance at 25 °C and 75 °C only, while IEEE 738 interpolates between
+25 °C and 200 °C above 100 °C (§4.4.6). The [`Conductor`](@ref) therefore adds a
+resistance at 200 °C that is not on the sheet: the line through the 25 °C and 75 °C
+values, extended, as the standard's §4.6.3 example does for Drake ACSR. With it, the
+180 °C ampacities above agree with the sheet to within 0.8%. Resistance rises a little
+faster than linearly with temperature (§4.4.6.1), so the extended line slightly
+understates resistance above 75 °C and slightly overstates the rating; a resistance at
+200 °C from the manufacturer is better where one is available.
+
+```@example datasheet
+for (T, R) in drake_accc.resistance
+    println(T, ": ", round(u"Ω/km", R; digits = 4))
+end
+```
+
+As for AAAC, Table 7 gives no specific heat for the composite core, so the conductor has
+a heat capacity only if `core_specific_heat` is given. The tables do not give the wires
+in each layer; the [`Stranding`](@ref) takes them from the sheet's drawings, except for
+Falcon, with the layers equally thick, as the drawings show them.
 
 [Plotting](plotting.md) shows how to draw a conductor's cross-section.
 
@@ -275,3 +326,13 @@ Markdown.parse(table) # hide
     <https://www.southwire.com/wire-cable/bare-aluminum-overhead-transmission-distribution/acsr/p/10154308>.
 11. NERC, Reliability Standard FAC-008-5, *Facility Ratings*, requirement R3.3–R3.4,
     <https://www.nerc.com/pa/Stand/Reliability%20Standards/FAC-008-5.pdf>.
+12. General Cable (Prysmian), "TransPowr AAC Bare Overhead Conductor (US)", data sheet,
+    mechanical and electrical properties tables and notes 1–3, accessed 7 December 2026,
+    <https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20AAC%20Bare%20Overhead%20Conductor%20%28US%29.pdf>.
+13. General Cable (Prysmian), "TransPowr AAAC Bare Overhead Conductor (US)", data sheet,
+    mechanical and electrical properties tables and notes 1–6, accessed 7 December 2026,
+    <https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20AAAC%20Bare%20Overhead%20Conductor%20%28US%29.pdf>.
+14. General Cable (Prysmian), "TransPowr ACCC/TW Bare Overhead Conductor (Canada)", data
+    sheet, construction drawings, mechanical and electrical properties tables and notes
+    1–5, accessed 7 December 2026,
+    <https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20ACCC%C2%AE-TW%20Bare%20Overhead%20Conductor%20%28Canada%29.pdf>.

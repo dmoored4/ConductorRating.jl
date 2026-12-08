@@ -1,8 +1,9 @@
-# Concentric-lay stranding of round wires: the layers of a conductor's cross-section, for
-# drawing it and for checking data-sheet dimensions. IEEE 738 does not use it.
+# Concentric-lay stranding of round or trapezoidal wires: the layers of a conductor's
+# cross-section, for drawing it and for checking data-sheet dimensions. IEEE 738 does not
+# use it.
 
 # Materials a `Stranding` may name; the plot recipe has a default color for each.
-const STRAND_MATERIALS = (:aluminum, :aluminum_alloy, :steel)
+const STRAND_MATERIALS = (:aluminum, :aluminum_alloy, :steel, :composite)
 
 # Printed wire diameters are rounded (to 0.0001 in on the TransPowr ACSR data sheet), so
 # wires of a tight layer may appear to overlap by about that much.
@@ -10,25 +11,38 @@ const FIT_TOLERANCE = 1e-3
 
 """
     Stranding(; wires)
+    Stranding(entry)
 
-Round wires laid in concentric layers, as in AAC, AAAC and ACSR.
+Wires laid in concentric layers: round wires, as in AAC, AAAC and ACSR, and trapezoidal
+wires, as in TW conductors such as ACCC/TW. `Stranding(entry)` gives the stranding of a
+data-sheet entry: [`TransPowrAAC`](@ref), [`TransPowrAAAC`](@ref), [`TransPowrACSR`](@ref)
+or [`TransPowrACCC`](@ref).
 
-`wires` lists the groups of wires from the center out, each as a named tuple
-`(material, count, diameter)`:
+`wires` lists the groups of wires from the center out, each as a named tuple: round
+wires as `(material, count, diameter)`, trapezoidal wires as `(material, count,
+thickness)`.
 
-- `material`: `:aluminum`, `:aluminum_alloy` or `:steel`.
-- `count`: the number of wires in the group. They are laid in concentric layers, each
-  with 6 more wires than the one beneath it, in the fewest layers whose wires fit around
-  what lies beneath. The innermost group starts from one center wire (1, 6, 12, …). For a
-  different construction, give the number of wires in each layer as a tuple, center out,
-  e.g. `(10, 16)`.
-- `diameter`: the diameter of each wire (length).
+- `material`: `:aluminum`, `:aluminum_alloy`, `:steel` or `:composite` (a fiber-reinforced
+  composite core).
+- `count`, for round wires: the number of wires in the group. They are laid in concentric
+  layers, each with 6 more wires than the one beneath it, in the fewest layers whose
+  wires fit around what lies beneath. The innermost group starts from one center wire
+  (1, 6, 12, …). For a different construction, give the number of wires in each layer as
+  a tuple, center out, e.g. `(10, 16)`.
+- `diameter`: the diameter of each round wire (length).
+- `count`, for trapezoidal wires: the number of wires in one layer, or a tuple of them,
+  center out, for several layers, e.g. `(7, 11)`. Trapezoidal wires are laid around the
+  wires beneath them, so they cannot be the innermost group.
+- `thickness`: the radial thickness of each layer of trapezoidal wires (length). For
+  layers of different thicknesses, give a group for each.
 
-The layers are in the field `layers`, center out, each as `(material, count, diameter)`;
-the center wire is a layer of its own. Trapezoidal (TW) and compacted wires are not
-round, so a `Stranding` cannot describe them.
+The layers are in the field `layers`, center out, each as `(material, count, diameter)`
+or `(material, count, thickness)`; the center wire is a layer of its own. Each
+trapezoidal wire is taken to fill its share of its layer, a sector of the ring; real
+wires leave small gaps. Compacted wires are neither round nor trapezoidal, so a
+`Stranding` cannot describe them.
 
-# Example
+# Examples
 795 kcmil 26/7 ACSR "Drake", from the TransPowr ACSR data sheet:
 
 ```julia
@@ -36,7 +50,14 @@ Stranding(wires = [(material = :steel, count = 7, diameter = 0.1360u"inch"),
                    (material = :aluminum, count = 26, diameter = 0.1749u"inch")])
 ```
 
-has layers of 1 and 6 steel wires and of 10 and 16 aluminum wires.
+has layers of 1 and 6 steel wires and of 10 and 16 aluminum wires. Two layers of 7 and 11
+trapezoidal aluminum wires, each 0.18375 in thick, around a composite core, as in
+`TransPowrACCC("Drake")`:
+
+```julia
+Stranding(wires = [(material = :composite, count = 1, diameter = 0.375u"inch"),
+                   (material = :aluminum, count = (7, 11), thickness = 0.18375u"inch")])
+```
 """
 struct Stranding{L}
     layers::L
@@ -48,7 +69,20 @@ struct Stranding{L}
         layers = []
         R = nothing  # outer radius of the layers laid so far
         for group in wires
-            material, count, d = wire_group(group)
+            material, count = wire_group(group)
+            if haskey(group, :thickness)  # trapezoidal wires
+                t = group.thickness
+                if R === nothing
+                    throw(ArgumentError("trapezoidal wires are laid around other wires; " *
+                                        "give the wires beneath them first"))
+                end
+                for n in (count isa Integer ? (count,) : count)
+                    push!(layers, (material = material, count = n, thickness = t))
+                    R += t
+                end
+                continue
+            end
+            d = group.diameter
             counts = count isa Integer ? layer_counts(count, d, R) : count
             for n in counts
                 r = pitch_radius(n, d, R)
@@ -67,14 +101,16 @@ end
 
 Base.broadcastable(stranding::Stranding) = Ref(stranding)
 
-# Checks one entry of `wires` and returns its material, count and wire diameter.
+# Checks one entry of `wires` and returns its material and count.
 function wire_group(group)
     fields = group isa NamedTuple ? sort(collect(keys(group))) : nothing
-    if fields != [:count, :diameter, :material]
+    if fields != [:count, :diameter, :material] && fields != [:count, :material, :thickness]
         throw(ArgumentError("each group of wires must be a named tuple " *
-                            "`(material, count, diameter)`; got $(repr(group))"))
+                            "`(material, count, diameter)` for round wires or " *
+                            "`(material, count, thickness)` for trapezoidal wires; " *
+                            "got $(repr(group))"))
     end
-    (; material, count, diameter) = group
+    (; material, count) = group
     if !(material in STRAND_MATERIALS)
         throw(ArgumentError("`material` must be one of $(join(STRAND_MATERIALS, ", ")); " *
                             "got $(repr(material))"))
@@ -84,11 +120,11 @@ function wire_group(group)
         throw(ArgumentError("`count` must be a positive integer or a tuple of them; " *
                             "got $(repr(count))"))
     end
-    require_dimension("wire diameter", diameter, u"m")
-    if diameter <= zero(diameter)
-        throw(DomainError(diameter, "wire diameter must be positive"))
-    end
-    return material, count, diameter
+    name = haskey(group, :diameter) ? "wire diameter" : "layer thickness"
+    size = haskey(group, :diameter) ? group.diameter : group.thickness
+    require_dimension(name, size, u"m")
+    size > zero(size) || throw(DomainError(size, "$name must be positive"))
+    return material, count
 end
 
 # Radius of the circle through the centers of a layer of `n` wires of diameter `d` laid
@@ -127,27 +163,48 @@ function fits(counts, d, R)
     return true
 end
 
+# Outer radius of `layer` laid on outer radius `R` (`nothing` for the innermost layer).
+function outer_radius(layer, R)
+    haskey(layer, :thickness) && return R + layer.thickness
+    return pitch_radius(layer.count, layer.diameter, R) + layer.diameter / 2
+end
+
 """
     strands(stranding)
 
-Each wire of `stranding` as a named tuple `(layer, material, x, y, diameter)`, where
-`x` and `y` locate its center relative to the conductor's axis. Wires are listed layer by
-layer from the center out, and counterclockwise within each layer from the ``+x`` axis;
-every other layer is turned by half a wire, as the alternating lay direction of real
-conductors staggers them.
+Each wire of `stranding` as a named tuple: `(layer, material, x, y, diameter)` for a
+round wire, where `x` and `y` locate its center relative to the conductor's axis, and
+`(layer, material, x, y, inner_radius, outer_radius, angles)` for a trapezoidal wire,
+which fills the sector of its layer between `inner_radius` and `outer_radius` and between
+the two `angles` (radians, counterclockwise from the ``+x`` axis); its `x` and `y` are the
+middle of that sector. Wires are listed layer by layer from the center out, and
+counterclockwise within each layer from the ``+x`` axis; every other layer is turned by
+half a wire, as the alternating lay direction of real conductors staggers them.
 """
 function strands(stranding::Stranding)
     wires = []
     R = nothing
     for (k, layer) in enumerate(stranding.layers)
-        (; material, count, diameter) = layer
-        r = pitch_radius(count, diameter, R)
+        (; material, count) = layer
         offset = iseven(k) ? π / count : 0.0
-        for j in 0:count-1
-            θ = 2π * j / count + offset
-            push!(wires, (; layer = k, material, x = r * cos(θ), y = r * sin(θ), diameter))
+        angles = [2π * j / count + offset for j in 0:count-1]
+        if haskey(layer, :thickness)
+            r1, r2 = R, R + layer.thickness
+            r = (r1 + r2) / 2
+            for θ in angles
+                push!(wires, (; layer = k, material, x = r * cos(θ), y = r * sin(θ),
+                              inner_radius = r1, outer_radius = r2,
+                              angles = (θ - π / count, θ + π / count)))
+            end
+        else
+            (; diameter) = layer
+            r = pitch_radius(count, diameter, R)
+            for θ in angles
+                push!(wires, (; layer = k, material, x = r * cos(θ), y = r * sin(θ),
+                              diameter))
+            end
         end
-        R = r + diameter / 2
+        R = outer_radius(layer, R)
     end
     return [wire for wire in wires]  # narrows the element type
 end
@@ -160,8 +217,7 @@ Diameter of the circle around the outer layer of `stranding`.
 function outside_diameter(stranding::Stranding)
     R = nothing
     for layer in stranding.layers
-        (; count, diameter) = layer
-        R = pitch_radius(count, diameter, R) + diameter / 2
+        R = outer_radius(layer, R)
     end
     return 2R
 end
@@ -187,13 +243,16 @@ end
 """
     crosssection(conductor; attributes...)
     crosssection(stranding; attributes...)
+    crosssection(entry; attributes...)
     crosssection!(axis, conductor; attributes...)
 
-Draw the cross-section of a [`Conductor`](@ref) that has a stranding, or of a
-[`Stranding`](@ref): one circle per wire, at true size. This is a Makie recipe, available
-once a Makie backend such as CairoMakie is loaded; `plot(conductor)` does the same.
+Draw the cross-section of a [`Conductor`](@ref) that has a stranding, of a
+[`Stranding`](@ref), or of a data-sheet entry such as `TransPowrAAC("Arbutus")`, at true
+size: a circle for each round wire, and for each trapezoidal wire the sector of its layer
+that it fills. This is a Makie recipe, available once a Makie backend such as CairoMakie
+is loaded; `plot(conductor)` does the same.
 
-Circles are drawn in data coordinates, so give the axis `aspect = DataAspect()`.
+Wires are drawn in data coordinates, so give the axis `aspect = DataAspect()`.
 
 # Attributes
 - `color`: by default, each wire takes its material's color. Otherwise one color or
@@ -202,9 +261,11 @@ Circles are drawn in data coordinates, so give the axis `aspect = DataAspect()`.
   [`ConductorRating.strands`](@ref)). Numbers are mapped through `colormap`, so wires can
   be colored by temperature, current density, stress or strain; add a `Colorbar` for the
   scale. Wires whose value is `NaN` take `nan_color`.
-- `aluminumcolor`, `alloycolor`, `steelcolor`: the color of each material's wires when
-  `color` is not given; light silver, light blue-gray and dark gray by default.
-- `colormap`, `colorrange`, `nan_color`: as for Makie's `scatter`.
+- `aluminumcolor`, `alloycolor`, `steelcolor`, `compositecolor`: the color of each
+  material's wires when `color` is not given; light silver, light blue-gray, dark gray
+  and tan by default.
+- `colormap`, `colorrange`, `nan_color`: as for Makie's `scatter` and `poly`. By default
+  the color range spans the values of all wires.
 - `strokecolor`, `strokewidth`: the outline of each wire.
 - `unit`: the length unit of the axes, `u"mm"` by default.
 
@@ -214,6 +275,7 @@ using ConductorRating, CairoMakie, Unitful
 
 drake = Conductor(TransPowrACSR("Drake"); emissivity = 0.5, absorptivity = 0.5)
 crosssection(drake; axis = (aspect = DataAspect(),))
+crosssection(TransPowrAAC("Arbutus"); axis = (aspect = DataAspect(),))
 
 # One value per layer: steel center wire, steel layer, inner and outer aluminum layers.
 fig, ax, plt = crosssection(drake; color = [92.0, 91.5, 89.0, 85.0],
@@ -226,6 +288,7 @@ function crosssection end
 """
     crosssection!(axis, conductor; attributes...)
     crosssection!(axis, stranding; attributes...)
+    crosssection!(axis, entry; attributes...)
 
 Draw a cross-section into an existing axis; see [`crosssection`](@ref).
 """

@@ -1,12 +1,14 @@
 # Plotting
 
 [`crosssection`](@ref) draws the cross-section of a [`Conductor`](@ref) that has a
-[`Stranding`](@ref), such as one from a data sheet: one circle per wire, at true size.
-It is a [Makie](https://docs.makie.org) recipe. Makie is not a dependency of
+[`Stranding`](@ref), such as one from a data sheet, or of a data-sheet entry such as
+`TransPowrAAC("Arbutus")`, at true size: a circle for each round wire, and for each
+trapezoidal wire the sector of its layer that it fills. It is a
+[Makie](https://docs.makie.org) recipe. Makie is not a dependency of
 ConductorRating.jl; loading a Makie backend, such as CairoMakie, makes the recipe
 available. `plot(conductor)` does the same as `crosssection(conductor)`.
 
-Circles are drawn in data coordinates, in millimeters unless `unit` says otherwise, so
+Wires are drawn in data coordinates, in millimeters unless `unit` says otherwise, so
 give the axis `aspect = DataAspect()`.
 
 The figures on this page are drawn with the recipe by `docs/figures/make_figures.jl`,
@@ -15,16 +17,19 @@ not when the documentation is built.
 ## Colored by material
 
 By default each wire takes its material's color: light silver for aluminum, light
-blue-gray for aluminum alloy and dark gray for steel.
+blue-gray for aluminum alloy, dark gray for steel and tan for a composite core.
 
 ```julia
 using ConductorRating, CairoMakie, Unitful
 
 drake = Conductor(TransPowrACSR("Drake"); emissivity = 0.5, absorptivity = 0.5)
 crosssection(drake; axis = (aspect = DataAspect(), title = drake.name))
+
+# A data-sheet entry can be drawn without making a Conductor.
+crosssection(TransPowrAAC("Arbutus"); axis = (aspect = DataAspect(),))
 ```
 
-Representative strandings from the data sheet, each drawn to its own scale:
+Representative strandings from the ACSR data sheet, each drawn to its own scale:
 
 ![Cross-sections of eight ACSR conductors from the data sheet](assets/cross_sections.svg)
 
@@ -33,16 +38,22 @@ A grid of conductors, each in its own axis:
 ```julia
 fig = Figure(size = (900, 270))
 for (i, code_word) in enumerate(["Penguin", "Drake", "Tern", "Chukar"])
-    conductor = Conductor(TransPowrACSR(code_word); emissivity = 0.5, absorptivity = 0.5)
     ax = Axis(fig[1, i]; aspect = DataAspect(), title = code_word)
     hidedecorations!(ax)
     hidespines!(ax)
-    crosssection!(ax, conductor)
+    crosssection!(ax, TransPowrACSR(code_word))
 end
 fig
 ```
 
-`aluminumcolor`, `alloycolor` and `steelcolor` change the material colors, and a
+One conductor from each data sheet, to one scale: AAC Arbutus, AAAC Greeley, which has
+the outside diameter of ACSR Drake, Drake, and ACCC/TW Drake, whose trapezoidal wires
+around a composite core give 29% more aluminum in about the same diameter:
+
+![Cross-sections of AAC Arbutus, AAAC Greeley, ACSR Drake and ACCC/TW Drake](assets/families.svg)
+
+`aluminumcolor`, `alloycolor`, `steelcolor` and `compositecolor` change the material
+colors, and a
 [`Stranding`](@ref) can be drawn on its own:
 
 ```julia
@@ -106,8 +117,9 @@ text!(ax, centers; text = string.(eachindex(wires)), align = (:center, :center))
 
 ## Limitations
 
-- **Round wires only.** A [`Stranding`](@ref) describes concentric layers of round wires,
-  so trapezoidal-wire (TW) and other shaped-wire conductors, and compacted conductors,
-  cannot be drawn.
-- **Three materials.** Aluminum, aluminum alloy and steel. Composite cores, such as those
-  of ACCC and ACCR conductors, and aluminum-clad steel are not among them.
+- **Round and trapezoidal wires.** A [`Stranding`](@ref) describes concentric layers of
+  round wires and of trapezoidal wires. Each trapezoidal wire is drawn as the sector of
+  its layer that it fills, without the small gaps between real wires. Compacted and
+  other shaped-wire conductors cannot be drawn.
+- **Four materials.** Aluminum, aluminum alloy, steel and composite (a fiber-reinforced
+  core, as in ACCC). Aluminum-clad steel is not among them.

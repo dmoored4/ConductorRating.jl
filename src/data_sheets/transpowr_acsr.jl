@@ -7,10 +7,11 @@
 An ACSR conductor from General Cable's (now Prysmian's) *TransPowr ACSR Bare Overhead
 Conductor (US)* data sheet, found by its code word, such as `"Drake"`, without regard to
 case. Pass it to [`Conductor`](@ref), which needs the surface properties the sheet does
-not give:
+not give, or to [`Stranding`](@ref) or [`crosssection`](@ref):
 
 ```julia
 drake = Conductor(TransPowrACSR("Drake"); emissivity = 0.5, absorptivity = 0.5)
+crosssection(TransPowrACSR("Drake"))  # with a Makie backend loaded
 ```
 
 The sheet's 124 code words run from Turkey (#6 AWG, 6/1) to Joree (2515 kcmil, 76/19) and
@@ -83,19 +84,13 @@ function TransPowrACSR(code_word::AbstractString)
         throw(ArgumentError("the TransPowr ACSR data sheet's row \"-None-\" " *
                             "(1351.5 kcmil 48/7) has no code word to look up"))
     end
-    i = findfirst(row -> lowercase(row.code_word) == lowercase(code_word), TRANSPOWR_ACSR)
-    if i === nothing
-        code_words = join((row.code_word for row in TRANSPOWR_ACSR
-                           if row.code_word != "-None-"), ", ")
-        throw(ArgumentError("no code word $(repr(code_word)) in the TransPowr ACSR data " *
-                            "sheet; it has $code_words"))
-    end
-    return data_sheet_entry(TRANSPOWR_ACSR[i])
+    row = find_code_word(TRANSPOWR_ACSR, code_word, "TransPowr ACSR")
+    return data_sheet_entry(TransPowrACSR, row)
 end
 
 # The entry for one row of the CSV, with units attached.
-function data_sheet_entry(row)
-    number(column, unit) = parse(Float64, row[column]) * unit
+function data_sheet_entry(::Type{TransPowrACSR}, row)
+    number(column, unit) = quantity(row, column, unit)
     inch, kft = u"inch", 1000u"ft"
     return TransPowrACSR(
         row.code_word, row.size, parse(Bool, row.high_strength_stranding),
@@ -120,6 +115,15 @@ function data_sheet_entry(row)
     )
 end
 
+function Stranding(entry::TransPowrACSR)
+    nAl, dAl = entry.aluminum_wires
+    nSt, dSt = entry.steel_wires
+    return Stranding(wires = (
+        (material = :steel, count = nSt, diameter = dSt),
+        (material = :aluminum, count = nAl, diameter = dAl),
+    ))
+end
+
 """
     Conductor(entry::TransPowrACSR; emissivity, absorptivity)
 
@@ -134,40 +138,20 @@ the sheet's ampacities assume 0.5 for both. The sheet gives no resistance at 200
 ratings and temperatures above 100 °C throw (IEEE 738 §4.4.6).
 """
 function Conductor(entry::TransPowrACSR; emissivity, absorptivity)
-    nAl, dAl = entry.aluminum_wires
-    nSt, dSt = entry.steel_wires
-    size = startswith(entry.size, "#") || occursin('/', entry.size) ?
-        "$(entry.size) AWG" : "$(entry.size) kcmil"
+    nAl, nSt = first(entry.aluminum_wires), first(entry.steel_wires)
     return Conductor(;
         diameter = entry.outside_diameter,
         emissivity,
         absorptivity,
-        resistance = (25u"°C" => entry.ac_resistance_25, 75u"°C" => entry.ac_resistance_75),
+        resistance = (25u"°C" => entry.ac_resistance_25,
+                      75u"°C" => entry.ac_resistance_75),
         heat_capacity = IEEE738Equations.heat_capacity((
             entry.aluminum_mass => 955u"J/(kg*K)",  # IEEE 738 Table 7, aluminum
             entry.steel_mass => 476u"J/(kg*K)",     # Table 7, galvanized steel
         )),
-        stranding = Stranding(wires = (
-            (material = :steel, count = nSt, diameter = dSt),
-            (material = :aluminum, count = nAl, diameter = dAl),
-        )),
-        name = "$(entry.code_word) ($size $nAl/$nSt ACSR)",
+        stranding = Stranding(entry),
+        name = "$(entry.code_word) ($(size_label(entry.size)) $nAl/$nSt ACSR)",
     )
-end
-
-# Rows of a data-sheet CSV as named tuples of strings, keyed by its header. The files are
-# written for this package, without quoted fields, so splitting at commas suffices.
-function read_data_sheet(path)
-    lines = filter(!isempty, readlines(path))
-    header = Tuple(Symbol.(split(first(lines), ',')))
-    return map(lines[2:end]) do line
-        fields = String.(split(line, ','))
-        if length(fields) != length(header)
-            throw(ArgumentError("$path: expected $(length(header)) fields, got " *
-                                "$(length(fields)) in $(repr(line))"))
-        end
-        NamedTuple{header}(Tuple(fields))
-    end
 end
 
 # Read when the package is precompiled; a change to the file triggers recompilation.

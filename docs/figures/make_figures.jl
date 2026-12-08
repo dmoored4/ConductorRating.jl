@@ -39,6 +39,35 @@ function cross_sections()
     return fig
 end
 
+# One conductor from each data sheet, to one scale: AAC Arbutus, AAAC Greeley (which has
+# Drake's outside diameter), ACSR Drake and ACCC/TW Drake, drawn from the data-sheet
+# entries.
+function families()
+    entries = [TransPowrAAC("Arbutus"), TransPowrAAAC("Greeley"), TransPowrACSR("Drake"),
+               TransPowrACCC("Drake")]
+    fig = Figure(size = (900, 350))
+    axes = Axis[]
+    plt = nothing
+    for (i, entry) in enumerate(entries)
+        name = Conductor(entry; emissivity = 0.5, absorptivity = 0.5).name
+        D0 = round(ustrip(u"mm", entry.outside_diameter); digits = 1)
+        ax = Axis(fig[1, i]; aspect = DataAspect(), title = entry.code_word,
+                  subtitle = "$(match(r"\((.*)\)", name)[1])\nØ $D0 mm")
+        hidedecorations!(ax)
+        hidespines!(ax)
+        plt = crosssection!(ax, entry)
+        push!(axes, ax)
+    end
+    linkaxes!(axes...)
+    markers = [MarkerElement(marker = Circle, markersize = 16, color = color,
+                             strokecolor = :black, strokewidth = 0.5)
+               for color in (plt.aluminumcolor[], plt.alloycolor[], plt.steelcolor[],
+                             plt.compositecolor[])]
+    Legend(fig[2, 1:4], markers, ["Aluminum", "Aluminum alloy", "Steel", "Composite"];
+           orientation = :horizontal, framevisible = false)
+    return fig
+end
+
 # Drake's wires numbered in the order `ConductorRating.strands` gives them.
 function wire_order()
     drake = conductor("Drake")
@@ -73,8 +102,8 @@ end
 
 if abspath(PROGRAM_FILE) == @__FILE__
     mkpath(ASSETS)
-    for (name, figure) in (("cross_sections", cross_sections), ("wire_order", wire_order),
-                           ("color_by_value", color_by_value))
+    for (name, figure) in (("cross_sections", cross_sections), ("families", families),
+                           ("wire_order", wire_order), ("color_by_value", color_by_value))
         save(joinpath(ASSETS, "$name.svg"), figure())
     end
 end

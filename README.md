@@ -169,9 +169,12 @@ documentation recomputes this table on every docs build and explains each column
 - `GMTED2010` looks span elevation up from USGS terrain data, which the standard leaves
   to the user.
 - `TransPowrACSR("Drake")` looks up a conductor's diameter, resistance, masses and
-  stranding on one manufacturer's ACSR data sheet, with its values as printed; the
-  standard leaves conductor data to the user. `crosssection` draws a conductor's wires
-  with Makie.
+  stranding on one manufacturer's ACSR data sheet, with its values as printed;
+  `TransPowrAAC`, `TransPowrAAAC` and `TransPowrACCC` do the same for its AAC, AAAC and
+  ACCC/TW sheets. The standard leaves conductor data to the user. One value is not
+  printed: the ACCC/TW sheet rates up to 180 °C but gives resistance at 25 °C and 75 °C
+  only, so the resistance at 200 °C extends that line. `crosssection` draws a
+  conductor's round and trapezoidal wires with Makie.
 - **Conductor colder than the air.** Eq. (7) for natural convection raises (Ts − Ta) to
   the power 1.25, which has no real value when the conductor is colder than the air.
   This can happen in a time series when a lightly loaded line sits near air temperature

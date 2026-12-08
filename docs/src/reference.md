@@ -19,7 +19,14 @@ IEEE738
 ```@docs
 Conductor
 Stranding
+TransPowrAAC
+TransPowrAAAC
 TransPowrACSR
+TransPowrACCC
+Conductor(::TransPowrAAC)
+Conductor(::TransPowrAAAC)
+Conductor(::TransPowrACSR)
+Conductor(::TransPowrACCC)
 Span
 spans_from_points
 GMTED2010
