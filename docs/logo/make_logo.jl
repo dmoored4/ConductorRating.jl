@@ -7,7 +7,8 @@
 #     julia --project=docs/logo docs/logo/make_logo.jl
 #
 # Writes docs/src/assets/logo.svg, which Documenter shows in the docs sidebar, and
-# docs/src/assets/favicon.ico, the docs site's browser-tab icon.
+# docs/src/assets/favicon.ico, the docs site's browser-tab icon. The icon is a simpler
+# ACCC/TW cross-section in the same colors: the logo's 33 strands blur together at 16 px.
 
 using CairoMakie
 using Colors: JULIA_LOGO_COLORS
@@ -76,10 +77,55 @@ function draw_logo(;
 end
 
 """
+    draw_favicon(; core, layers, gap, size)
+
+Figure with a transparent background: the cross-section of an ACCC/TW conductor, its
+composite core in Julia red and each layer of trapezoidal aluminum wires in one color,
+purple then blue. `core` is the core diameter as a fraction of the outside diameter,
+`layers` the number of wires in each aluminum layer, center out, and `gap` the space
+between wires and layers as a fraction of the outside diameter.
+"""
+function draw_favicon(;
+    core = 0.235 / 0.720,  # TransPowr ACCC/TW Linnet: core and outside diameter, in
+    layers = (6, 10),  # the sheet's drawing of the 16/1 construction
+    gap = 0.03,  # about half a pixel at 16 px: wider breaks up the image
+    size = 32,
+)
+    (; red, purple, blue) = JULIA_LOGO_COLORS
+    heat = cgrad([red, purple, blue])
+    colors = [heat[x] for x in range(0, 1; length = length(layers) + 1)]
+    g = 2gap  # the outside radius is 1
+    t = (1 - core) / length(layers)  # equally thick, as the sheet's drawings show them
+
+    fig = Figure(; size = (size, size), backgroundcolor = :transparent, figure_padding = 0)
+    ax = Axis(fig[1, 1]; aspect = DataAspect(), backgroundcolor = :transparent)
+    hidedecorations!(ax)
+    hidespines!(ax)
+    limits!(ax, -1, 1, -1, 1)
+
+    poly!(ax, Circle(Point2f(0), core - g / 2); color = colors[1])
+    arc(r, from, to) = [Point2f(r * cos(θ), r * sin(θ))
+                        for θ in range(from, to; length = 16)]
+    δ(r) = asin(g / 2r)  # sides parallel to the radius, so each gap is equally wide
+    for (k, n) in enumerate(layers)
+        r1, r2 = core + (k - 1) * t + g / 2, core + k * t - g / 2
+        offset = π / 2 + (iseven(k) ? π / n : 0.0)  # stagger alternate layers
+        wires = map(0:n-1) do i
+            θ1, θ2 = offset .+ 2π .* (i, i + 1) ./ n
+            outer = arc(r2, θ1 + δ(r2), θ2 - δ(r2))
+            inner = arc(r1, θ2 - δ(r1), θ1 + δ(r1))
+            Makie.GeometryBasics.Polygon([outer; inner])
+        end
+        poly!(ax, wires; color = colors[k + 1])
+    end
+    return fig
+end
+
+"""
     save_favicon(path; sizes = (16, 32, 48))
 
-Writes the logo to `path` as an ICO file holding one PNG image per size in `sizes`
-(pixels, at most 256). Cairo draws each size from the vector logo, so small sizes stay
+Writes [`draw_favicon`](@ref) to `path` as an ICO file holding one PNG image per size in
+`sizes` (pixels, at most 256). Cairo draws each size from vectors, so small sizes stay
 sharp.
 """
 function save_favicon(path; sizes = (16, 32, 48))
@@ -87,7 +133,7 @@ function save_favicon(path; sizes = (16, 32, 48))
         throw(ArgumentError("ICO sizes must be 1 to 256 pixels, got $sizes"))
     pngs = map(sizes) do s
         png = tempname() * ".png"
-        save(png, draw_logo(; size = s); px_per_unit = 1)
+        save(png, draw_favicon(; size = s); px_per_unit = 1)
         return read(png)
     end
     open(path, "w") do io
