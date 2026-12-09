@@ -9,6 +9,7 @@ makedocs(
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", "false") == "true",
         edit_link = "main",
+        assets = ["assets/favicon.ico"],  # drawn by docs/logo/make_logo.jl
     ),
     pages = [
         "Home" => "index.md",
