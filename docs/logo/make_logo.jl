@@ -6,7 +6,8 @@
 #
 #     julia --project=docs/logo docs/logo/make_logo.jl
 #
-# Writes docs/src/assets/logo.svg, which Documenter shows in the docs sidebar.
+# Writes docs/src/assets/logo.svg, which Documenter shows in the docs sidebar, and
+# docs/src/assets/favicon.ico, the docs site's browser-tab icon.
 
 using CairoMakie
 using Colors: JULIA_LOGO_COLORS
@@ -74,8 +75,39 @@ function draw_logo(;
     return fig
 end
 
+"""
+    save_favicon(path; sizes = (16, 32, 48))
+
+Writes the logo to `path` as an ICO file holding one PNG image per size in `sizes`
+(pixels, at most 256). Cairo draws each size from the vector logo, so small sizes stay
+sharp.
+"""
+function save_favicon(path; sizes = (16, 32, 48))
+    all(s -> 1 <= s <= 256, sizes) ||
+        throw(ArgumentError("ICO sizes must be 1 to 256 pixels, got $sizes"))
+    pngs = map(sizes) do s
+        png = tempname() * ".png"
+        save(png, draw_logo(; size = s); px_per_unit = 1)
+        return read(png)
+    end
+    open(path, "w") do io
+        # ICO header, then a 16-byte directory entry per image; little-endian throughout.
+        write(io, htol(UInt16(0)), htol(UInt16(1)), htol(UInt16(length(sizes))))
+        offset = 6 + 16 * length(sizes)
+        for (s, png) in zip(sizes, pngs)
+            write(io, UInt8(s % 256), UInt8(s % 256), 0x00, 0x00)  # 0 means 256
+            write(io, htol(UInt16(1)), htol(UInt16(32)))  # colour planes, bits per pixel
+            write(io, htol(UInt32(length(png))), htol(UInt32(offset)))
+            offset += length(png)
+        end
+        foreach(png -> write(io, png), pngs)
+    end
+    return path
+end
+
 if abspath(PROGRAM_FILE) == @__FILE__
     assets = joinpath(@__DIR__, "..", "src", "assets")
     mkpath(assets)
     save(joinpath(assets, "logo.svg"), draw_logo())
+    save_favicon(joinpath(assets, "favicon.ico"))
 end
