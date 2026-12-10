@@ -7,10 +7,11 @@ SolarPosition = "5b9d1343-a731-5a90-8730-7bf8d89bf3eb"
 TimeZones = "f269a46b-ccf7-5d73-abea-4c690281aa53"
 Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
-[sources]
-ConductorRating = {path = ".."}
+[sources.ConductorRating]
+path = ".."
 
 [compat]
+ConductorRating = "0.1"
 Dates = "<0.0.1, 1"
 Documenter = "1"
 Markdown = "<0.0.1, 1"
