@@ -1,9 +1,10 @@
 [deps]
+ConductorRating = "1f70914d-fd35-4e9e-9784-1a88900e0579"
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
-ConductorRating = "1f70914d-fd35-4e9e-9784-1a88900e0579"
 Markdown = "d6f4376e-aef5-505a-96c1-9c027394607a"
 SolarPosition = "5b9d1343-a731-5a90-8730-7bf8d89bf3eb"
+TimeZones = "f269a46b-ccf7-5d73-abea-4c690281aa53"
 Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
 [sources]
@@ -12,6 +13,7 @@ ConductorRating = {path = ".."}
 [compat]
 Dates = "<0.0.1, 1"
 Documenter = "1"
-SolarPosition = "0.5.0"
 Markdown = "<0.0.1, 1"
+SolarPosition = "0.5.0"
+TimeZones = "1"
 Unitful = "1.29.0"
