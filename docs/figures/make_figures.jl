@@ -1,12 +1,12 @@
-# Draws the figures on the docs' Plotting and Conductor data pages with the package's
-# Makie extension, so the docs build does not need Makie. Run from the repository root
-# after changing the recipe, the data or the ratings:
+# Draws the figures on the docs' Plotting, Conductor data and Examples pages with the
+# package's Makie extension, so the docs build does not need Makie. Run from the
+# repository root after changing the recipe, the data or the ratings:
 #
 #     julia --project=docs/figures docs/figures/make_figures.jl
 #
 # Writes SVG files to docs/src/assets.
 
-using ConductorRating, CairoMakie, Unitful
+using ConductorRating, CairoMakie, Dates, SolarPosition, TimeZones, Unitful
 
 const ASSETS = joinpath(@__DIR__, "..", "src", "assets")
 
@@ -227,12 +227,95 @@ function color_by_value()
     return fig
 end
 
+# The Examples page's figure. The data and plotting code are the page's; keep them in step.
+function golden_vs_new_jersey()
+    drake = Conductor(TransPowrACSR("Drake"); emissivity = 0.8, absorptivity = 0.8)
+    arbutus = Conductor(TransPowrAAC("Arbutus"); emissivity = 0.8, absorptivity = 0.8)
+    # Straight east–west: every span has an azimuth of about 90°.
+    route = [(latitude = 39.755u"°", longitude = longitude)
+             for longitude in [-105.235, -105.215, -105.195, -105.175]u"°"]
+
+    lines = [(conductor = drake, max_temperature = 100u"°C"),
+             (conductor = arbutus, max_temperature = 90u"°C")]
+    to_new_jersey(point) = (latitude = point.latitude + 0.765u"°",
+                            longitude = point.longitude + 30.86u"°")
+    places = [(name = "Golden, CO", time_zone = tz"America/Denver", move = identity),
+              (name = "Central NJ", time_zone = tz"America/New_York",
+               move = to_new_jersey)]
+    terrain = GMTED2010(statistic = :max)
+    spans = Dict((place.name, line.conductor.name) =>
+                     spans_from_points(conductor = line.conductor,
+                                       points = place.move.(route),
+                                       elevation = terrain)
+                 for place in places, line in lines)
+    cases = [
+        (name = "Cold, windy February afternoon", local_time = DateTime(2026, 2, 12, 13),
+         weather = Weather(air_temperature = -10u"°C", wind_speed = 6u"m/s",
+                           wind_direction = 315u"°")),
+        (name = "Hot, still July afternoon", local_time = DateTime(2026, 7, 15, 15),
+         weather = Weather(air_temperature = 35u"°C", wind_speed = 0.6u"m/s",
+                           wind_direction = 225u"°")),
+        (name = "Temperate October night", local_time = DateTime(2026, 10, 15, 2),
+         weather = Weather(air_temperature = 12u"°C", wind_speed = 1u"m/s",
+                           wind_direction = 315u"°")),
+    ]
+    function line_rating(place, line, case)
+        time = ZonedDateTime(case.local_time, place.time_zone)
+        ratings = steady_state_rating.(IEEE738(), spans[(place.name, line.conductor.name)],
+                                       case.weather, time, line.max_temperature)
+        return minimum(ratings)
+    end
+    ratings = Dict((place.name, line.conductor.name, case.name) =>
+                       line_rating(place, line, case)
+                   for place in places, line in lines, case in cases)
+
+    shapes = [:diamond, :circle, :rect]
+    colors = Makie.wong_colors()[[1, 6, 4]]
+    offsets = [-0.12, 0.12]
+
+    fig = Figure(size = (760, 620))
+    ax = Axis(fig[1, 1:2]; ylabel = "Steady-state rating (A)",
+              limits = ((0.5, 2.5), nothing), xticksvisible = false,
+              xticklabelsvisible = false, xgridvisible = false)
+    for (i, line) in enumerate(lines), (j, case) in enumerate(cases),
+        (k, place) in enumerate(places)
+        I = ustrip(u"A", ratings[(place.name, line.conductor.name, case.name)])
+        scatter!(ax, i + offsets[k], I; marker = shapes[j], markersize = 18,
+                 color = k == 1 ? colors[j] : :white, strokecolor = colors[j],
+                 strokewidth = 2)
+    end
+    for (i, line) in enumerate(lines)
+        a = Axis(fig[2, i]; aspect = DataAspect(), title = line.conductor.name,
+                 limits = (-15, 15, -15, 15),
+                 subtitle = "rated at $(line.max_temperature)")
+        hidedecorations!(a)
+        hidespines!(a)
+        crosssection!(a, line.conductor)
+    end
+    colgap!(fig.layout, 0)
+    colsize!.(Ref(fig.layout), 1:2, Ref(Relative(0.5)))
+    rowsize!(fig.layout, 1, Relative(0.55))
+    rowsize!(fig.layout, 2, Relative(0.25))
+
+    case_markers = [MarkerElement(marker = shapes[j], color = colors[j], markersize = 14)
+                    for j in eachindex(cases)]
+    place_markers = [MarkerElement(marker = :circle, markersize = 14, strokewidth = 2,
+                                   color = color, strokecolor = :gray30)
+                     for color in (:gray30, :white)]
+    Legend(fig[3, 1], case_markers, [case.name for case in cases], "Weather";
+           framevisible = false, tellwidth = false)
+    Legend(fig[3, 2], place_markers, [place.name for place in places], "Location";
+           framevisible = false, tellwidth = false)
+    return fig
+end
+
 if abspath(PROGRAM_FILE) == @__FILE__
     mkpath(ASSETS)
     for (name, figure) in (("cross_sections", cross_sections), ("families", families),
                            ("wire_order", wire_order), ("color_by_value", color_by_value),
                            ("resistance_curves", resistance_curves),
-                           ("ratings_by_voltage", ratings_by_voltage))
+                           ("ratings_by_voltage", ratings_by_voltage),
+                           ("golden_vs_new_jersey", golden_vs_new_jersey))
         save(joinpath(ASSETS, "$name.svg"), figure())
     end
 end
