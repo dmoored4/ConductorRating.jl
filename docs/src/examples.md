@@ -29,8 +29,8 @@ the data behind this figure.
     - Temperatures in `°C` or `°F` are affine: give limits and air temperatures as
       `100u"°C"`, but write differences in `K`.
     - Emissivity and absorptivity are plain numbers in [0, 1].
-    - Results are quantities too (`A`, `°C`, `W/m`); `ustrip(u"A", I)` gives a plain
-      number for plotting or tables.
+    - Results are quantities too (`A`, `°C`, `W/m`, and `MV*A` once multiplied by a
+      voltage); `ustrip(u"A", I)` gives a plain number for plotting or tables.
 
 ### Conductors
 
@@ -58,9 +58,6 @@ first time it's used.
 route = [(latitude = 39.755u"°", longitude = longitude)
          for longitude in [-105.235, -105.215, -105.195, -105.175]u"°"]
 
-lines = [(conductor = drake, max_temperature = 100u"°C"),
-         (conductor = arbutus, max_temperature = 90u"°C")]
-
 # The same route, moved about 30.9° east and 0.8° north to central New Jersey.
 to_new_jersey(point) = (latitude = point.latitude + 0.765u"°",
                         longitude = point.longitude + 30.86u"°")
@@ -69,15 +66,12 @@ places = [(name = "Golden, CO", time_zone = tz"America/Denver", move = identity)
           (name = "Central NJ", time_zone = tz"America/New_York", move = to_new_jersey)]
 
 terrain = GMTED2010(statistic = :max)
-spans = Dict((place.name, line.conductor.name) =>
-                 spans_from_points(conductor = line.conductor,
-                                   points = place.move.(route), elevation = terrain)
-             for place in places, line in lines)
+line_spans(place, conductor) =
+    spans_from_points(; conductor, points = place.move.(route), elevation = terrain)
 
-for place in places, line in lines
-    elevations = [round(Int, ustrip(u"m", s.elevation))
-                  for s in spans[(place.name, line.conductor.name)]]
-    println(rpad(place.name, 12), rpad(line.conductor.name, 36), elevations, " m")
+for place in places
+    elevations = [round(Int, ustrip(u"m", s.elevation)) for s in line_spans(place, drake)]
+    println(rpad(place.name, 12), elevations, " m")
 end
 ```
 
@@ -88,11 +82,10 @@ and foothills around town, not just the valley floor. The New Jersey spans sit a
 ### Weather and time
 
 Wind direction is clockwise from North. The angle to each span is computed from that
-span's azimuth, so one `Weather` serves every span; here every wind meets the 90° route at
-45°. Each case is a local clock time;
-pairing it with each place's time zone gives a `ZonedDateTime`, and SolarPosition.jl
-finds the sun from the span's coordinates. At night the sun is below the horizon and
-solar heating is zero.
+span's azimuth, so one `Weather` serves every span; here every wind meets the 90° route
+at 45°. Each case is a local clock time; pairing it with each place's time zone gives a
+`ZonedDateTime`, and SolarPosition.jl finds the sun from the span's coordinates. At night
+the sun is below the horizon and solar heating is zero.
 
 ```@example golden
 cases = [
@@ -124,9 +117,12 @@ end
 A line's rating is that of its weakest span:
 
 ```@example golden
+lines = [(conductor = drake, max_temperature = 100u"°C"),
+         (conductor = arbutus, max_temperature = 90u"°C")]
+
 function line_rating(place, line, case)
     time = ZonedDateTime(case.local_time, place.time_zone)
-    ratings = steady_state_rating.(IEEE738(), spans[(place.name, line.conductor.name)],
+    ratings = steady_state_rating.(IEEE738(), line_spans(place, line.conductor),
                                    case.weather, time, line.max_temperature)
     return minimum(ratings)
 end
@@ -184,52 +180,119 @@ temperature limit, over the resistance there.
   Jersey ratings 5–9% higher. At night only convection is affected, so the gap is
   smallest there.
 
-### Plotting
+## Two voltages, in MVA
 
-The figure at the top: ratings on the y-axis, and each conductor's cross-section drawn below
-its own column with [`crosssection!`](@ref). The main axis spans two layout columns with no
-gap between them and of equal width, so with x-limits of 0.5 to 2.5 each column is centered
-under `x = 1` and `x = 2`. Equal limits, in mm, draw both conductors to one scale. The
-figure is drawn by `docs/figures/make_figures.jl`, not when these docs are built.
+The same two conductors, route, places and weather, each now as a 69 kV and a 138 kV
+circuit with one conductor per phase. 795 kcmil Drake is used at both voltages (see
+[Conductors by voltage](@ref)); Arbutus, with the same aluminum area, is put at the same
+voltages for a like-for-like comparison.
+
+A three-phase circuit carries ``S = \sqrt{3}\,V\,I`` (in MVA when ``V`` is in kV and
+``I`` in kA).
+
+![Thermal ratings in MVA of 69 kV and 138 kV circuits of Drake ACSR and Arbutus AAC in Golden, CO and central New Jersey, for the same three weather cases, with each conductor's cross-section below its ratings](assets/golden_vs_new_jersey_mva.svg)
+
+```@example golden
+circuits = [(; line..., voltage) for line in lines for voltage in [69, 138]u"kV"]
+
+circuit_rating(place, circuit, case) =
+    uconvert(u"MV*A", sqrt(3) * circuit.voltage * line_rating(place, circuit, case))
+
+mva = Dict((place.name, circuit.conductor.name, circuit.voltage, case.name) =>
+               circuit_rating(place, circuit, case)
+           for place in places, circuit in circuits, case in cases)
+# Unitful prints MV*A as "A MV"; strip the unit to show a plain MVA figure.
+round(Int, ustrip(u"MV*A",
+                  mva[("Golden, CO", drake.name, 138u"kV", "Hot, still July afternoon")]))
+```
+
+```@setup golden
+rows = map(Iterators.product(cases, circuits)) do (case, circuit)
+    golden, nj = (ustrip(u"MV*A",
+                         mva[(place.name, circuit.conductor.name, circuit.voltage,
+                              case.name)])
+                  for place in places)
+    "| $(circuit.voltage) $(circuit.conductor.name) | $(case.name) | " *
+    "$(round(Int, golden)) | $(round(Int, nj)) | $(round(Int, nj - golden)) |"
+end
+table = "| Circuit | Case | Golden, CO (MVA) | Central NJ (MVA) | NJ − Golden (MVA) |\n" *
+        "|:--|:--|--:|--:|--:|\n" * join(vec(rows), "\n")
+```
+
+```@example golden
+Markdown.parse(table) # hide
+```
+
+The ampacity of a conductor does not depend on the voltage, so each 138 kV circuit
+carries exactly twice the MVA of the 69 kV circuit with the same conductor, and every
+difference doubles with it: the same few percent lost to Golden's elevation, or to a
+still July afternoon, is twice as many MVA at 138 kV. Between the conductors, the
+percentages are those of the first example.
+
+## Plotting
+
+Both figures come from one function: ratings on the y-axis, one group per entry of
+`lines`, and each conductor's cross-section drawn below its own groups with
+[`crosssection!`](@ref). The main axis spans one layout column per conductor with no gap
+between them and of equal width, so each column sits under its own groups. Equal
+limits, in mm, draw both conductors to one scale. `docs/figures/make_figures.jl` draws
+the figures by running this page's code, not when these docs are built.
 
 ```julia
 using CairoMakie
 
-shapes = [:diamond, :circle, :rect]
-colors = Makie.wong_colors()[[1, 6, 4]]
-offsets = [-0.12, 0.12]
+function plot_ratings(lines, value; ylabel, xticklabel = line -> "")
+    shapes = [:diamond, :circle, :rect]
+    colors = Makie.wong_colors()[[1, 6, 4]]
+    offsets = [-0.15, 0.15]
+    conductors = unique(line.conductor.name for line in lines)
+    n, m = length(lines), length(conductors)
 
-fig = Figure(size = (760, 620))
-ax = Axis(fig[1, 1:2]; ylabel = "Steady-state rating (A)", limits = ((0.5, 2.5), nothing),
-          xticksvisible = false, xticklabelsvisible = false, xgridvisible = false)
-for (i, line) in enumerate(lines), (j, case) in enumerate(cases),
-    (k, place) in enumerate(places)
-    I = ustrip(u"A", ratings[(place.name, line.conductor.name, case.name)])
-    scatter!(ax, i + offsets[k], I; marker = shapes[j], markersize = 18,
-             color = k == 1 ? colors[j] : :white, strokecolor = colors[j],
-             strokewidth = 2)
-end
-for (i, line) in enumerate(lines)
-    a = Axis(fig[2, i]; aspect = DataAspect(), title = line.conductor.name,
-             limits = (-15, 15, -15, 15),
-             subtitle = "rated at $(line.max_temperature)")
-    hidedecorations!(a)
-    hidespines!(a)
-    crosssection!(a, line.conductor)
-end
-colgap!(fig.layout, 0)
-colsize!.(Ref(fig.layout), 1:2, Ref(Relative(0.5)))
-rowsize!(fig.layout, 1, Relative(0.55))
-rowsize!(fig.layout, 2, Relative(0.25))
+    fig = Figure(size = (760, 620))
+    ax = Axis(fig[1, 1:m]; ylabel, limits = ((0.5, n + 0.5), nothing),
+              xticks = (1:n, xticklabel.(lines)), xticksvisible = false,
+              xgridvisible = false)
+    vlines!(ax, (1:m-1) .* (n ÷ m) .+ 0.5; color = :gray80)
+    for (i, line) in enumerate(lines), (j, case) in enumerate(cases),
+        (k, place) in enumerate(places)
+        scatter!(ax, i + offsets[k], value(place, line, case); marker = shapes[j],
+                 markersize = 18, color = k == 1 ? colors[j] : :white,
+                 strokecolor = colors[j], strokewidth = 2)
+    end
+    for (i, name) in enumerate(conductors)
+        line = lines[findfirst(line -> line.conductor.name == name, lines)]
+        a = Axis(fig[2, i]; aspect = DataAspect(), title = name,
+                 subtitle = "rated at $(line.max_temperature)", limits = (-15, 15, -15, 15))
+        hidedecorations!(a)
+        hidespines!(a)
+        crosssection!(a, line.conductor)
+    end
+    colgap!(fig.layout, 0)
+    colsize!.(Ref(fig.layout), 1:m, Ref(Relative(1 / m)))
+    rowsize!(fig.layout, 1, Relative(0.55))
+    rowsize!(fig.layout, 2, Relative(0.25))
 
-case_markers = [MarkerElement(marker = shapes[j], color = colors[j], markersize = 14)
-                for j in eachindex(cases)]
-place_markers = [MarkerElement(marker = :circle, markersize = 14, strokewidth = 2,
-                               color = color, strokecolor = :gray30)
-                 for color in (:gray30, :white)]
-Legend(fig[3, 1], case_markers, [case.name for case in cases], "Weather";
-       framevisible = false, tellwidth = false)
-Legend(fig[3, 2], place_markers, [place.name for place in places], "Location";
-       framevisible = false, tellwidth = false)
-fig
+    case_markers = [MarkerElement(marker = shapes[j], color = colors[j], markersize = 14)
+                    for j in eachindex(cases)]
+    place_markers = [MarkerElement(marker = :circle, markersize = 14, strokewidth = 2,
+                                   color = color, strokecolor = :gray30)
+                     for color in (:gray30, :white)]
+    Legend(fig[3, 1], case_markers, [case.name for case in cases], "Weather";
+           framevisible = false, tellwidth = false)
+    Legend(fig[3, m], place_markers, [place.name for place in places], "Location";
+           framevisible = false, tellwidth = false)
+    return fig
+end
+
+amps_figure = plot_ratings(lines,
+    (place, line, case) ->
+        ustrip(u"A", ratings[(place.name, line.conductor.name, case.name)]);
+    ylabel = "Steady-state rating (A)")
+
+mva_figure = plot_ratings(circuits,
+    (place, circuit, case) ->
+        ustrip(u"MV*A",
+               mva[(place.name, circuit.conductor.name, circuit.voltage, case.name)]);
+    ylabel = "Thermal rating of one circuit (MVA)",
+    xticklabel = circuit -> string(circuit.voltage))
 ```
