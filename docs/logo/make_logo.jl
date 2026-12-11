@@ -9,6 +9,9 @@
 # Writes docs/src/assets/logo.svg, which Documenter shows in the docs sidebar, and
 # docs/src/assets/favicon.ico, the docs site's browser-tab icon. The icon is a simpler
 # ACCC/TW cross-section in the same colors: the logo's 33 strands blur together at 16 px.
+# Also writes docs/src/assets/preview.png, the card shown when the docs or the repository
+# are linked elsewhere. Documenter adds it to the docs' og:image tags; for the repository,
+# upload it by hand in the repository's Settings → General → Social preview.
 
 using CairoMakie
 using Colors: JULIA_LOGO_COLORS
@@ -40,15 +43,25 @@ end
 """
     draw_logo(; layers, gap, rings, size)
 
-Figure with a transparent background. `layers` as in [`strand_layers`](@ref); `gap` is
-the space around each strand as a fraction of its diameter; `rings` is the number of
-faint isotherm rings drawn around the conductor.
+Figure with a transparent background holding [`logo!`](@ref).
 """
-function draw_logo(;
+function draw_logo(; size = 512, kwargs...)
+    fig = Figure(; size = (size, size), backgroundcolor = :transparent, figure_padding = 0)
+    logo!(Axis(fig[1, 1]); kwargs...)
+    return fig
+end
+
+"""
+    logo!(ax; layers, gap, rings)
+
+Draws the logo in `ax`, with a transparent background and no decorations. `layers` as in
+[`strand_layers`](@ref); `gap` is the space around each strand as a fraction of its
+diameter; `rings` is the number of faint isotherm rings drawn around the conductor.
+"""
+function logo!(ax;
     layers = (1 => 0.8, 6 => 0.8, 10 => 1.0, 16 => 1.0),  # 26/7 ACSR
     gap = 0.06,
     rings = 0,
-    size = 512,
 )
     (; red, purple, blue) = JULIA_LOGO_COLORS
     heat = cgrad([red, purple, blue])
@@ -57,8 +70,8 @@ function draw_logo(;
     Rout = Rlast + last(last(layers)) / 2  # outer radius of the conductor
     Rmax = Rout + 0.6 * rings
 
-    fig = Figure(; size = (size, size), backgroundcolor = :transparent, figure_padding = 0)
-    ax = Axis(fig[1, 1]; aspect = DataAspect(), backgroundcolor = :transparent)
+    ax.aspect = DataAspect()
+    ax.backgroundcolor = :transparent
     hidedecorations!(ax)
     hidespines!(ax)
     limits!(ax, -1.02Rmax, 1.02Rmax, -1.02Rmax, 1.02Rmax)
@@ -73,6 +86,36 @@ function draw_logo(;
         scatter!(ax, [c.center for c in circles]; color, marker = Circle,
             markersize = [2c.r * (1 - gap) for c in circles], markerspace = :data)
     end
+    return ax
+end
+
+"""
+    draw_card(; size)
+
+Figure for link previews of the docs and of the GitHub repository (Settings → General →
+Social preview): the logo beside the package name and a tagline, on white. `size` is in
+pixels; GitHub recommends 1280 × 640. Everything stays inside a margin of `size[2] / 8`
+(80 px at 640), the border GitHub's template asks for because some sites crop the edges.
+"""
+function draw_card(; size = (1280, 640))
+    margin = size[2] / 8
+    fig = Figure(; size, backgroundcolor = :white, figure_padding = margin)
+    logo = size[2] - 3margin  # leaves the text room within the margin
+    logo!(Axis(fig[1, 1]; width = logo, height = logo))
+    text = fig[1, 2] = GridLayout(; valign = :center, halign = :left, rowgap = 16)
+    Label(text[1, 1], "ConductorRating.jl"; fontsize = 70, font = :bold,
+          halign = :left, color = :gray10)
+    Label(text[2, 1], "Thermal ratings of bare overhead conductors"; fontsize = 32,
+          halign = :left, color = :gray25)
+    Label(text[3, 1], "IEEE Std 738-2023 in Julia"; fontsize = 28, halign = :left,
+          color = JULIA_LOGO_COLORS.blue)
+    colgap!(fig.layout, margin / 2)
+    # Fails rather than saving a card whose edges some sites would crop.
+    resize_to_layout!(fig)
+    needed = fig.scene.viewport[].widths
+    all(needed .<= size) ||
+        error("the card's contents need $needed pixels, more than $size")
+    resize!(fig, size...)
     return fig
 end
 
@@ -156,4 +199,6 @@ if abspath(PROGRAM_FILE) == @__FILE__
     mkpath(assets)
     save(joinpath(assets, "logo.svg"), draw_logo())
     save_favicon(joinpath(assets, "favicon.ico"))
+    # Documenter's name for the image it puts in the og:image tags.
+    save(joinpath(assets, "preview.png"), draw_card(); px_per_unit = 1)
 end

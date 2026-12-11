@@ -9,6 +9,9 @@ makedocs(
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", "false") == "true",
         edit_link = "main",
+        # Needed for the og:image tags, which must be absolute URLs; the image is
+        # assets/preview.png, drawn by docs/logo/make_logo.jl.
+        canonical = "https://dmoored4.github.io/ConductorRating.jl/stable/",
         assets = ["assets/favicon.ico"],  # drawn by docs/logo/make_logo.jl
     ),
     pages = [
