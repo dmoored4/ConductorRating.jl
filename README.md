@@ -208,7 +208,7 @@ the sag bands from the weather's uncertainty and the distribution of the rating.
 ![The dashboard's rating and sag page: a span with its sag bands and lowest point, and the rating distribution](gui/assets/rating-and-sag.png)
 
 The GUI is its own package, not a dependency of this one. Its
-[documentation page](https://dmoored4.github.io/ConductorRating.jl/stable/gui/) explains
+[documentation page](https://dmoored4.github.io/ConductorRating.jl/dev/gui/) explains
 the page, the uncertainty and sag models, and how to run it.
 
 ## Documentation
