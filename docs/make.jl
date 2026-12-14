@@ -20,6 +20,7 @@ makedocs(
         "Elevation" => "elevation.md",
         "Conductor data" => "conductors.md",
         "Plotting" => "plotting.md",
+        "GUI" => "gui.md",
         "Validation" => "validation.md",
         "Reference" => "reference.md",
     ],
