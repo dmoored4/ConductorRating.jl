@@ -4,6 +4,18 @@ A dashboard, served from Julia, for seeing how a line's rating changes with the 
 and how certain that weather is. A study is a set of lines and a set of weather cases;
 every line is rated under every weather case.
 
+![The rating and sag page: a Drake 230 kV span with its conductor's sag bands, its lowest point, and the rating over the uncertain inputs](assets/rating-and-sag.png)
+
+The page, for a study of two lines (Drake 230 kV on a steel monopole, Arbutus 138 kV on a
+wood H-frame) under two weather cases. The **Rating and sag** plot shows the selected
+scenario's span at its operating current, with the other weather case drawn fainter.
+The uncertainty is in the weather and in the conductor's surface, from the certainty
+sliders; the numbers are the GUI's illustrative values, not a design.
+
+| Sensitivity | Emergency timeline |
+|:--|:--|
+| ![Each input swept over its range, with the slope at the entered value and each input's share of the rating's variance](assets/sensitivity.png) | ![Current and conductor temperature through a contingency, by IEEE 738's steps and by an ODE solver](assets/emergency-timeline.png) |
+
 ```
 julia gui/run.jl
 ```
