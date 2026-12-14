@@ -1,0 +1,192 @@
+---
+title: "Line rating study"
+date: today
+engine: julia
+format:
+  html:
+    toc: true
+    embed-resources: true
+    include-in-header:
+      text: "<style>.cell-output-display img { max-width: 100%; }</style>"
+execute:
+  echo: false
+---
+
+<!--
+A ConductorRating GUI report. The first code cell holds the inputs, as TOML. Render it
+with `quarto render <this file>`. The code is not shown (`echo: false`).
+
+Rendering needs ConductorRatingGUI and CairoMakie in the Julia environment. In Julia,
+once (ConductorRatingGUI is in the `gui` folder of the ConductorRating repository):
+
+    using Pkg
+    Pkg.add(url = "https://github.com/dmoored4/ConductorRating.jl", subdir = "gui")
+    Pkg.add("CairoMakie")
+
+or start Julia in the report's folder with `julia --project=.` and run the same lines,
+to keep the versions with the report. Quarto uses the Project.toml of the report's
+folder, or of a folder above it, and otherwise the default environment.
+
+This file is also the template of the reports the GUI saves. Saving writes a heading and
+code cells for each line, weather case and scenario where the template has the markers
+"lines", "weather cases" and "scenarios". To change the inputs, edit them and render
+again. To add, remove or rename a line or a weather case, open the file in the GUI and
+save it again (text added by hand is not kept), or edit its sections by hand. Keep the
+inputs cell (`inputs = raw"""`, the TOML, `"""`) as it is.
+
+The starting values are illustrative. The elastic moduli and thermal expansions are
+unverified placeholders, not from a cited source (the data sheets give neither), and
+the structures' spans, heights and clearances are not from a standard: replace them
+with the line's own.
+-->
+
+## Purpose
+
+*Describe the purpose of the study here.*
+
+```{julia}
+#| label: inputs
+#| output: false
+inputs = raw"""
+title = "Line rating study"
+
+[analysis]
+samples = 2000
+seed = 1
+surface_correlation = 0.9
+short_term_duration = "15 minute"
+long_term_duration = "4 hr"
+post_emergency_duration = "2 hr"
+time_step = "10 s"
+
+[[lines]]
+name = "Drake 230 kV"
+family = "ACSR"
+conductor = "Drake"
+emissivity = 0.8
+absorptivity = 0.8
+surface_certainty = 7
+voltage = "230 kV"
+conductors_per_phase = 1
+maximum_temperature = "100 °C"
+emergency_temperature = "125 °C"
+latitude = "40 °"
+elevation = "500 m"
+azimuth = "90 °"
+structure = "Steel monopole"
+span_length = "300 m"
+attachment_height = "18 m"
+ground_clearance = "7 m"
+elastic_modulus = "74 GPa"
+thermal_expansion = 18.9
+reference_tension = 20
+reference_temperature = "15 °C"
+
+[[lines]]
+name = "Arbutus 138 kV"
+family = "AAC"
+conductor = "Arbutus"
+emissivity = 0.8
+absorptivity = 0.8
+surface_certainty = 7
+voltage = "138 kV"
+conductors_per_phase = 1
+maximum_temperature = "90 °C"
+emergency_temperature = "110 °C"
+latitude = "40 °"
+elevation = "500 m"
+azimuth = "90 °"
+structure = "Wood H-frame"
+span_length = "200 m"
+attachment_height = "14 m"
+ground_clearance = "6.5 m"
+elastic_modulus = "55 GPa"
+thermal_expansion = 23
+reference_tension = 20
+reference_temperature = "15 °C"
+
+[[weather]]
+name = "Summer afternoon"
+air_temperature = "35 °C"
+air_temperature_certainty = 7
+wind_speed = "0.61 m/s"
+wind_speed_certainty = 4
+wind_angle = "90 °"
+wind_angle_certainty = 3
+day_of_year = 196
+solar_time = "14 hr"
+
+[[weather]]
+name = "Winter night"
+air_temperature = "0 °C"
+air_temperature_certainty = 7
+wind_speed = "2 m/s"
+wind_speed_certainty = 5
+wind_angle = "45 °"
+wind_angle_certainty = 5
+day_of_year = 15
+solar_time = "22 hr"
+
+[display]
+current = "A"
+power = "MV*A"
+temperature = "°C"
+height = "m"
+distance = "km"
+
+[report]
+scenarios = ["Drake 230 kV / Summer afternoon", "Drake 230 kV / Winter night", "Arbutus 138 kV / Summer afternoon", "Arbutus 138 kV / Winter night"]
+outputs = ["Inputs", "Results table", "Scenario summaries", "Rating and sag", "Ratings", "Emergency timeline", "Sensitivity"]
+"""
+```
+
+```{julia}
+#| output: false
+using ConductorRatingGUI, CairoMakie
+study = read_study(inputs)
+units = study.display    # the units results are shown in
+
+# Look up lines, weather cases and scenarios ("line / weather case") by name.
+lines = Dict(l.name => l for l in study.lines)
+weather = Dict(w.name => w for w in study.weather)
+scenarios = Dict(s.name => s for s in run_study(study))
+```
+
+## Lines
+
+Each line is a conductor from a TransPowr data sheet, as ConductorRating reads it, on
+an illustrative structure. For each: its inputs as entered, the values not printed on
+the data sheet, its cross-section, and its span at the reference, maximum and emergency
+temperatures. Its emissivity and absorptivity are uncertain together, by its surface
+certainty.
+
+<!-- lines -->
+
+## Weather cases
+
+Each weather case is a clear day (IEEE 738's clear atmosphere). Its air temperature,
+wind speed and wind angle are uncertain, each by the certainty given: the distributions
+are listed under Method.
+
+<!-- weather cases -->
+
+## Scenarios
+
+Each line under each weather case. The table gives the rating at the entered weather,
+the 95% range of the rating over the uncertain weather and surface, the operating
+current and the
+conductor's temperature and lowest height at it, and the emergency ratings. The
+sections after it give each scenario's summary and plots.
+
+<!-- scenarios -->
+
+## Discussion
+
+*Write the analysis of the results here.*
+
+## Method
+
+```{julia}
+#| output: asis
+print_method(stdout, study)
+```
