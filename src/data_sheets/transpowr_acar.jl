@@ -77,6 +77,19 @@ end
 
 Base.broadcastable(entry::TransPowrACAR) = Ref(entry)
 
+"""
+    TransPowrACAR(name)
+
+The conductor named by its size and stranding as one string, such as `"1024.5 24/13"`, as
+[`listed_conductors`](@ref) gives them.
+"""
+function TransPowrACAR(name::AbstractString)
+    parts = split(strip(name))
+    length(parts) == 2 || throw(ArgumentError("an ACAR conductor is named by its size " *
+        "and stranding, such as \"1024.5 24/13\"; got $(repr(name))"))
+    return TransPowrACAR(; size = String(parts[1]), stranding = String(parts[2]))
+end
+
 function TransPowrACAR(; size, stranding)
     if !(size isa AbstractString && stranding isa AbstractString)
         throw(ArgumentError("`size` and `stranding` must be strings as printed, such as " *
@@ -193,3 +206,6 @@ end
 const TRANSPOWR_ACAR_FILE = joinpath(@__DIR__, "transpowr_acar.csv")
 include_dependency(TRANSPOWR_ACAR_FILE)
 const TRANSPOWR_ACAR = read_data_sheet(TRANSPOWR_ACAR_FILE)
+
+listed_conductors(::Type{TransPowrACAR}) = [string(row.size, " ", row.aluminum_wires,
+    "/", row.alloy_wires) for row in TRANSPOWR_ACAR]

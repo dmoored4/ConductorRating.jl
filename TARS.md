@@ -62,6 +62,11 @@ data/elevation/build.jl        builds those grids from USGS data (own environmen
 docs/figures/make_figures.jl   figures of the Plotting and Conductor data pages, drawn
                                with the Makie extension (own environment; rerun after
                                changing the recipe, the data or the ratings)
+gui/                           ConductorRatingGUI: a dashboard (Bonito, CairoMakie) and
+                               Quarto reports; own environment, not a dependency of the
+                               package. Its uncertainty, sag (gui/src/sag/Sag.jl, kept
+                               apart from rating) and emergency timeline are its own,
+                               not IEEE 738's. See gui/README.md.
 ```
 
 Users call the main functions, always with the method first:

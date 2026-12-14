@@ -23,6 +23,7 @@ export crosssection, crosssection!
 export heat_balance, steady_state_rating, steady_state_temperature
 export transient_temperature, transient_rating
 export conductor_resistance, sun_position
+export listed_conductors
 
 # Public but not exported. The `public` keyword exists from Julia 1.11, so it is parsed
 # only there.
