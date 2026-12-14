@@ -199,6 +199,18 @@ temperature, is an input), fault current (IEEE 738 §4.2.3), covered conductors
 files or terrain maps, fetching weather data, estimating irradiance from weather data or
 imagery (the package uses the estimate), online elevation services, and power flow.
 
+## Dashboard
+
+`gui/` holds a dashboard, ConductorRatingGUI, that rates a study of lines under uncertain
+weather and conductor surface. It shows each line's span at its operating current, with
+the sag bands from the weather's uncertainty and the distribution of the rating.
+
+![The dashboard's rating and sag page: a span with its sag bands and lowest point, and the rating distribution](gui/assets/rating-and-sag.png)
+
+The GUI is its own package, not a dependency of this one. Its
+[documentation page](https://dmoored4.github.io/ConductorRating.jl/stable/gui/) explains
+the page, the uncertainty and sag models, and how to run it.
+
 ## Documentation
 
 [dmoored4.github.io/ConductorRating.jl](https://dmoored4.github.io/ConductorRating.jl/stable/):
