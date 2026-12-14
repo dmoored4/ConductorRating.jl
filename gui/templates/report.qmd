@@ -63,8 +63,8 @@ time_step = "10 s"
 name = "Drake 230 kV"
 family = "ACSR"
 conductor = "Drake"
-emissivity = 0.8
-absorptivity = 0.8
+emissivity = 0.5
+absorptivity = 0.5
 surface_certainty = 7
 voltage = "230 kV"
 conductors_per_phase = 1
@@ -86,8 +86,8 @@ reference_temperature = "15 °C"
 name = "Arbutus 138 kV"
 family = "AAC"
 conductor = "Arbutus"
-emissivity = 0.8
-absorptivity = 0.8
+emissivity = 0.5
+absorptivity = 0.5
 surface_certainty = 7
 voltage = "138 kV"
 conductors_per_phase = 1
@@ -158,7 +158,9 @@ Each line is a conductor from a TransPowr data sheet, as ConductorRating reads i
 an illustrative structure. For each: its inputs as entered, the values not printed on
 the data sheet, its cross-section, and its span at the reference, maximum and emergency
 temperatures. Its emissivity and absorptivity are uncertain together, by its surface
-certainty.
+certainty. Both start at 0.5: the TransPowr data sheets' basis and a historical North
+American value (IEEE 738 §5.4). The standard's worked example uses 0.8 (§4.6.1). Both
+depend on the surface, so enter the line's own values.
 
 <!-- lines -->
 

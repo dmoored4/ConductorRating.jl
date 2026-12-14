@@ -10,9 +10,11 @@
 #                     120° (at certainty 0 the density varies by less than a factor
 #                     of 1.3 around the circle: close to any direction)
 #   emissivity and    logit-normal (normal in log(x / (1 - x)), so always between 0 and
-#   absorptivity      1), median ε and α, log-odds standard deviation up to 1.5 (at 0.5,
-#                     a 95% range of 0.05 to 0.95: new to weathered), one certainty for
-#                     both; their log-odds are correlated by the study's correlation
+#   absorptivity      1), median ε and α, log-odds standard deviation up to 1.5 (at
+#                     certainty 0, a 95% range of 0.05 to 0.95). IEEE 738 §5.4 gives no
+#                     distribution: this spread is a judgment, wide enough to cover its
+#                     values, one certainty for both; their log-odds are correlated by
+#                     the study's correlation (§5.4: α is generally a little above ε)
 #
 # The weather and the surface are independent of each other, and the three weather
 # inputs of each other. Every sample is five standard normal draws from the study's

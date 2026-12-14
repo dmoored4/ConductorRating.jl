@@ -35,8 +35,8 @@ the data behind this figure.
 ### Conductors
 
 Data-sheet entries carry diameter, resistance and stranding. Surface properties depend
-on the conductor's condition, so they are always given. 0.8 is typical of weathered
-conductor:
+on the conductor's condition, so they are always given. The 0.8 below is the IEEE 738
+worked example's value (§4.6.1), not a measurement for this conductor:
 
 ```@example golden
 using ConductorRating, Unitful, Dates, SolarPosition, TimeZones

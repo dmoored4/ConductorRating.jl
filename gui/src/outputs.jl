@@ -214,8 +214,10 @@ function print_method(io::IO, study)
     weather, independently of it: each from a logit-normal distribution (normal in
     ``\\log(x / (1 - x))``, so between 0 and 1) with the value entered as median, log-odds
     standard deviation 1.5 at certainty 0 falling linearly to none at 10, their log-odds
-    correlated by $(a.surface_correlation), since both rise as a conductor weathers.
-    The correlation is a judgment, not a published value. Every weather case of a line
+    correlated by $(a.surface_correlation). IEEE 738 §5.4 says the two are generally
+    correlated, with absorptivity slightly higher, and that both gradually rise as a
+    surface ages. The spread and the correlation's size are judgments, not published
+    values. Every weather case of a line
     uses the same draws of its surface.
 
     **Sensitivity.** Each input is swept over the 95% range of its widest distribution

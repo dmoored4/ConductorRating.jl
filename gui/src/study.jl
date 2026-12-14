@@ -8,8 +8,11 @@ const LINE_GROUPS = [
             note = "TransPowr data sheets, as in ConductorRating."),
         conductor_field("conductor", "Conductor"),
         number_field("emissivity", "Emissivity ε";
-            info = "0 to 1. Depends on the surface's age and environment (IEEE 738 " *
-                "§5.4), not on the conductor type: about 0.2–0.3 new, 0.8–0.9 weathered."),
+            info = "0 to 1. Depends on the surface's age and environment, not on the " *
+                "conductor type (IEEE 738 §5.4). New bare aluminum starts at about 0.2 " *
+                "to 0.4 and rises gradually; testing does not support values above 0.6 " *
+                "for aged conductors. Historical North American practice used 0.5, or " *
+                "0.7 to 0.9."),
         number_field("absorptivity", "Absorptivity α";
             info = "Solar absorptivity, 0 to 1 (IEEE 738 §5.4, §5.5). Like emissivity, " *
                 "it depends on the surface, not the conductor type."),
