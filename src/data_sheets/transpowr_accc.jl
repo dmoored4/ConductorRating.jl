@@ -208,3 +208,5 @@ end
 const TRANSPOWR_ACCC_FILE = joinpath(@__DIR__, "transpowr_accc.csv")
 include_dependency(TRANSPOWR_ACCC_FILE)
 const TRANSPOWR_ACCC = read_data_sheet(TRANSPOWR_ACCC_FILE)
+
+listed_conductors(::Type{TransPowrACCC}) = listed_codes(TRANSPOWR_ACCC)

@@ -89,8 +89,10 @@ galvanized [8, note 1].
 [`TransPowrACSR`](@ref) holds the 124 ACSR conductors of the data sheet [8], from #6 AWG
 to 2515 kcmil, with every column of its tables as printed. The values are in a
 [CSV file](https://github.com/dmoored4/ConductorRating.jl/blob/main/src/data_sheets/transpowr_acsr.csv)
-that other tools can read too. Look a conductor up by code word and turn it into a
-[`Conductor`](@ref), giving the surface properties the sheet does not:
+that other tools can read too. [`listed_conductors`](@ref) gives the names a reader
+accepts, for any family's menu: code words, or size and stranding for ACAR. Look a
+conductor up by name and turn it into a [`Conductor`](@ref), giving the surface properties
+the sheet does not:
 
 ```@example datasheet
 using ConductorRating, Unitful
@@ -341,9 +343,9 @@ built.
   conductors. Without measurements, ``α`` is taken equal to ``ε`` or up to 0.2 higher
   (§5.5).
 - **Baselines.** The data sheet's ampacities use 0.5 for both [8]. North American practice
-  has used 0.5, or 0.7 to 0.9, and the IEEE 738 worked example uses 0.8 (§5.4). For ACSR
-  at 75 °C the choice moves the rating by about 6%; emissivity matters more at higher
-  conductor temperatures (§5.4).
+  has used 0.5, or 0.7 to 0.9 (§5.4). The IEEE 738 worked example uses 0.8 for both
+  (§4.6.1). For ACSR at 75 °C the choice moves the rating by about 6%; emissivity matters
+  more at higher conductor temperatures (§5.4).
 - **Coatings.** Ceramic coatings raise ``ε`` and lower ``α``: General Cable lists its E3X
   coated conductor at ε = 0.9 and α = 0.2 [8]. In INL's comparison, 795 kcmil Drake ACSS
   costs 108% of ACSR Drake and carries 174% of its continuous capacity; with E3X, 135%

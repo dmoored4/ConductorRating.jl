@@ -1,43 +1,28 @@
 # The conductors offered by the menus: every conductor on ConductorRating's data sheets,
-# by family. The lists come from the sheets' rows as the package reads them.
+# by family, listed by the package (`listed_conductors`) and read by its readers.
 
 const FAMILIES = ["AAC", "AAAC", "ACAR", "ACSR", "ACCC/TW"]
 
-const SHEET_ROWS = Dict(
-    "AAC" => ConductorRating.TRANSPOWR_AAC, "AAAC" => ConductorRating.TRANSPOWR_AAAC,
-    "ACAR" => ConductorRating.TRANSPOWR_ACAR, "ACSR" => ConductorRating.TRANSPOWR_ACSR,
-    "ACCC/TW" => ConductorRating.TRANSPOWR_ACCC)
-
-# ACAR rows have no code word: they are named by size and stranding, "1024.5 24/13".
-acar_name(row) = "$(row.size) $(row.aluminum_wires)/$(row.alloy_wires)"
+const SHEET_TYPES = Dict("AAC" => TransPowrAAC, "AAAC" => TransPowrAAAC,
+    "ACAR" => TransPowrACAR, "ACSR" => TransPowrACSR, "ACCC/TW" => TransPowrACCC)
 
 """
     conductor_names(family)
 
 The conductors of a family's data sheet, as the menu lists them: code words, or size and
-stranding for ACAR. The ACSR sheet's row without a code word cannot be chosen.
+stranding for ACAR (see `listed_conductors`).
 """
 function conductor_names(family)
-    haskey(SHEET_ROWS, family) || throw(ArgumentError("unknown conductor family " *
+    haskey(SHEET_TYPES, family) || throw(ArgumentError("unknown conductor family " *
         "$(repr(family)); expected one of $(join(FAMILIES, ", "))"))
-    rows = SHEET_ROWS[family]
-    family == "ACAR" && return [acar_name(r) for r in rows]
-    return [r.code_word for r in rows if lowercase(r.code_word) != "-none-"]
+    return listed_conductors(SHEET_TYPES[family])
 end
 
+# The data-sheet entry named by the menu, read by the package's reader for its family.
 function data_sheet_entry(family, name)
-    family == "AAC" && return TransPowrAAC(name)
-    family == "AAAC" && return TransPowrAAAC(name)
-    family == "ACSR" && return TransPowrACSR(name)
-    family == "ACCC/TW" && return TransPowrACCC(name)
-    if family == "ACAR"
-        parts = split(strip(name))
-        length(parts) == 2 || throw(ArgumentError(
-            "an ACAR conductor is named by size and stranding, such as \"1024.5 24/13\"; " *
-            "got $(repr(name))"))
-        return TransPowrACAR(; size = String(parts[1]), stranding = String(parts[2]))
-    end
-    throw(ArgumentError("unknown conductor family $(repr(family))"))
+    haskey(SHEET_TYPES, family) || throw(ArgumentError("unknown conductor family " *
+        "$(repr(family))"))
+    return SHEET_TYPES[family](name)
 end
 
 # The data sheet's rated strength. ACSR: the sheet's standard core, Class A galvanized

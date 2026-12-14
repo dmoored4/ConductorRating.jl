@@ -34,3 +34,20 @@ quantity(row, column, unit) = parse(Float64, row[column]) * unit
 # A size as printed, with its unit: AWG (`#6`, `1/0`) or kcmil.
 size_label(size) = startswith(size, "#") || occursin('/', size) ? "$size AWG" :
                    "$size kcmil"
+
+"""
+    listed_conductors(T) -> Vector{String}
+
+The conductors on the data sheet that `T` reads, each by a name that `T(name)` accepts,
+in the sheet's order.
+
+For `TransPowrAAC`, `TransPowrAAAC`, `TransPowrACCC` and `TransPowrACSR`, the code words
+as printed. The ACSR sheet's row with no code word (`-None-`, 1351.5 kcmil) is left out,
+as it cannot be looked up. For `TransPowrACAR`, which has no code words, the size and
+stranding as one string, such as `"1024.5 24/13"`.
+"""
+function listed_conductors end
+
+# The code words of a sheet's rows, without rows that have none.
+listed_codes(rows) = [row.code_word for row in rows if lowercase(row.code_word) != "-none-"]
+

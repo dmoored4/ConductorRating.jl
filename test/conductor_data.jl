@@ -454,3 +454,20 @@ end
         end
     end
 end
+
+@testset "Listed conductors" begin
+    # Every listed name is accepted by its own reader, and no name is listed twice.
+    for T in (TransPowrAAC, TransPowrAAAC, TransPowrACAR, TransPowrACSR, TransPowrACCC)
+        names = listed_conductors(T)
+        @test !isempty(names) && allunique(names)
+        @test all(name -> T(name) isa T, names)
+    end
+    # The ACSR sheet's 124 code words, without its row with no code word.
+    @test length(listed_conductors(TransPowrACSR)) == 124
+    @test !("-None-" in listed_conductors(TransPowrACSR))
+    # ACAR conductors have no code words: they are named by size and stranding.
+    @test "1024.5 24/13" in listed_conductors(TransPowrACAR)
+    @test TransPowrACAR("1024.5 24/13").size == "1024.5"
+    @test_throws ArgumentError TransPowrACAR("1024.5")
+    @test_throws ArgumentError TransPowrACAR("1024.5 99/99")
+end

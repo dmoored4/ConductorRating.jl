@@ -130,3 +130,5 @@ end
 const TRANSPOWR_AAC_FILE = joinpath(@__DIR__, "transpowr_aac.csv")
 include_dependency(TRANSPOWR_AAC_FILE)
 const TRANSPOWR_AAC = read_data_sheet(TRANSPOWR_AAC_FILE)
+
+listed_conductors(::Type{TransPowrAAC}) = listed_codes(TRANSPOWR_AAC)
