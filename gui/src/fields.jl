@@ -2,8 +2,10 @@
 # The form (view.jl), the checks (`read_study`) and the report are all built from these.
 # Inputs are stored as text, as in the report's TOML: a quantity is "35 °C".
 
-field(key, label, type; options = String[], note = "", optional = false, info = "") =
-    (; key, label, type, options, note, optional, info)
+# `note` and `info` explain the field, behind the ⓘ by its label. A field with `more` is
+# seldom changed: the form folds it under its group's "More", which states its value.
+field(key, label, type; options = String[], note = "", optional = false, info = "",
+    more = false) = (; key, label, type, options, note, optional, info, more)
 
 text_field(key, label; kw...) = field(key, label, :text; kw...)
 number_field(key, label; kw...) = field(key, label, :number; kw...)
@@ -31,6 +33,11 @@ const MODULUS_UNITS = ["GPa", "psi"]
 const SPECIFIC_HEAT_UNITS = ["J/(kg*K)"]
 const RESISTANCE_UNITS = ["Ω/km", "Ω/mi", "Ω/ft"]
 
+# Shown with the choice of ratings in current or power, and under the results table.
+const POWER_NOTE = "Power is three-phase apparent power (MVA): √3 × voltage × current × " *
+    "conductors per phase. Real power is MW = MVA × power factor (at 0.95, 100 MVA " *
+    "carries 95 MW); the power factor is the system's, not the conductor's."
+
 const NUMBER = raw"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 const NUMBER_AND_UNIT = Regex("^\\s*($NUMBER)\\s*(.*?)\\s*\$")
 
@@ -45,6 +52,25 @@ function split_value(text)
     m !== nothing && return (String(m[1]), String(m[2]))
     return (String(strip(text)), "")
 end
+
+"""
+    split_quantity(field, text) -> (number, unit)
+
+The number and the unit in a quantity's box and menu. Unlike `split_value`, it also finds
+the unit beside text that is no number: "abc ft" gives "abc" and "ft", and " ft", a unit
+chosen before its number is typed, gives "" and "ft".
+"""
+function split_quantity(field, text)
+    number, unit = split_value(text)
+    isempty(unit) || return (number, unit)
+    i = findfirst(u -> endswith(text, " " * u), field.options)
+    i === nothing && return (number, "")
+    return (String(strip(chopsuffix(text, " " * field.options[i]))), field.options[i])
+end
+
+# Whether an input is not given: no text, or a quantity with a unit only.
+is_blank(field, value) = value === nothing || value isa AbstractString &&
+    isempty(strip(field.type === :quantity ? first(split_quantity(field, value)) : value))
 
 join_value(number, unit) = isempty(unit) ? String(strip(number)) :
     string(strip(number), " ", unit)
@@ -98,7 +124,7 @@ The value of one input, checked: a quantity, a number, a choice or text, or `not
 for an optional input not given. `place` names where it is, for the error message.
 """
 function parse_field(field, value, place)
-    if value === nothing || (value isa AbstractString && isempty(strip(value)))
+    if is_blank(field, value)
         field.optional && return nothing
         throw(ArgumentError("$place: $(field.label) is missing"))
     end

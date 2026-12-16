@@ -106,7 +106,7 @@ function plot_rating_and_sag!(place, scenarios, display;
     s = scenarios[selected]
     line = s.line
     hs = in_unit(1, u"m", display.height)
-    I(x) = in_unit(x, u"A", display.current)
+    I(x) = rating_value(line, x, display)
     order = drawing_order(length(scenarios), selected)
     profile = Axis(gl[1, 1]; title = "$(line.name): span at the operating current")
     draw_span!(profile, line, display)
@@ -120,7 +120,8 @@ function plot_rating_and_sag!(place, scenarios, display;
         lines!(profile, conductor_profile(line, t.median, display)...;
             color = (c, strength(k, selected; faint = 0.6)),
             linewidth = k == selected ? 2.5 : 1.5,
-            label = "$(x.weather.name), $(amps(x.current, display)): median, 95% band")
+            label = string(x.weather.name, ", ", rating_text(line, x.current, display),
+                ": median, 95% band"))
     end
     lines!(profile, conductor_profile(line, ustrip(u"°C", line.maximum_temperature),
         display)...; color = :black, linestyle = :dot, linewidth = 1.5,
@@ -141,10 +142,9 @@ function plot_rating_and_sag!(place, scenarios, display;
     linkyaxes!(profile, side)
     side.yticklabelsvisible = false
     r = s.rating_range
-    rating = Axis(gl[2, 1:2]; xlabel = "Rating per conductor " *
-            "($(pretty_unit(display.current)))", ylabel = "Share of draws",
+    rating = Axis(gl[2, 1:2]; xlabel = rating_axis(display), ylabel = "Share of draws",
         title = "Rating over the uncertain inputs, $(s.weather.name): 95% " *
-            shown_range(r.low, r.high, u"A", display.current))
+            rating_range_text(line, r.low, r.high, display))
     ratings = I.(reduce(vcat, [x.ratings for x in scenarios]))
     edges = range(minimum(ratings), maximum(ratings) + 1e-9; length = 61)
     vspan!(rating, [I(r.low)], [I(r.high)]; color = (colors[selected], 0.12))
@@ -171,15 +171,16 @@ weather as a vertical line.
 """
 function plot_ratings!(place, scenarios, display;
         colors = scenario_color.(eachindex(scenarios)))
-    ax = Axis(place; xlabel = "Rating per conductor ($(pretty_unit(display.current)))",
-        ylabel = "Share of draws", title = "Ratings over the uncertain inputs")
-    I(x) = in_unit(x, u"A", display.current)
-    all_ratings = reduce(vcat, [s.ratings for s in scenarios])
-    edges = range(I(minimum(all_ratings)), I(maximum(all_ratings)); length = 61)
+    ax = Axis(place; xlabel = rating_axis(display), ylabel = "Share of draws",
+        title = "Ratings over the uncertain inputs")
+    # Each scenario's own line: power depends on its voltage and conductors per phase.
+    I(s, x) = rating_value(s.line, x, display)
+    all_ratings = reduce(vcat, [I.(Ref(s), s.ratings) for s in scenarios])
+    edges = range(minimum(all_ratings), maximum(all_ratings); length = 61)
     for (s, c) in zip(scenarios, colors)
-        hist!(ax, I.(s.ratings); bins = edges, normalization = :probability,
+        hist!(ax, I.(Ref(s), s.ratings); bins = edges, normalization = :probability,
             color = (c, 0.35), strokecolor = c, strokewidth = 1, label = s.name)
-        vlines!(ax, [I(s.rating)]; color = c, linewidth = 2)
+        vlines!(ax, [I(s, s.rating)]; color = c, linewidth = 2)
     end
     axislegend(ax; position = :rt, framevisible = false, labelsize = 11)
     return ax
@@ -203,13 +204,14 @@ function plot_timeline!(place, scenarios, display;
         return gl
     end
     minutes(t) = t / 60
-    I(x) = in_unit(x, u"A", display.current)
+    I(x) = rating_value(s.line, x, display)
     T(x) = in_unit(x, u"°C", display.temperature)
     edges = [-d.pre; [p.start for p in d.periods]; last(d.periods).stop]
     currents(d) = [d.operating; [p.current for p in d.periods]]
     order = [k for k in drawing_order(length(scenarios), selected)
              if !(scenarios[k].dynamic isa String)]
-    top = Axis(gl[1, 1]; ylabel = "Current ($(pretty_unit(display.current)))",
+    top = Axis(gl[1, 1]; ylabel = in_power(display) ?
+        "Power ($(rating_unit(display)))" : "Current ($(rating_unit(display)))",
         title = "$(s.line.name): operating, emergency, post-emergency")
     bottom = Axis(gl[2, 1]; xlabel = "Minutes after the contingency",
         ylabel = "Conductor temperature ($(pretty_unit(display.temperature)))")
@@ -262,8 +264,8 @@ function plot_sensitivity!(place, scenarios, display;
         "the scenarios drawn together must be of one line"))
     gl = GridLayout(place)
     s = scenarios[selected]
-    I(x) = in_unit(x, u"A", display.current)
-    current = pretty_unit(display.current)
+    I(x) = rating_value(s.line, x, display)
+    current = rating_unit(display)
     order = drawing_order(length(scenarios), selected)
     temperature(x) = in_unit(x, u"°C", display.temperature)
     convert = Dict(:air_temperature => temperature)
@@ -278,7 +280,7 @@ function plot_sensitivity!(place, scenarios, display;
         f = get(convert, input.key, identity)
         sign = input.slope > 0 ? "+" : ""
         ax = Axis(gl[r, c]; xlabel = input.label * get(unit, input.key, ""),
-            ylabel = c == 1 ? "Rating per conductor ($current)" : "",
+            ylabel = c == 1 ? rating_axis(display) : "",
             title = "Slope: $sign$(fmt(I(input.slope))) $current per $(input.per_text)",
             titlesize = 12, titlefont = :regular,
             xscale = input.key == :wind_speed && log_speed ? log10 : identity)

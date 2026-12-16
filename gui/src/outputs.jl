@@ -16,6 +16,22 @@ meters(x, d) = shown(x, u"m", d.height)
 power(line, I, d) = string(fmt(ustrip(parse_unit(d.power), mva(line, I))), " ",
     pretty_unit(d.power))
 percent(x) = string(fmt(100x), "%")
+
+# Ratings and currents as the display's `ratings` asks: the line's three-phase apparent
+# power (also when not chosen, as in studies saved before the choice), or the current
+# per conductor. `I` is a current per conductor (A).
+in_power(d) = d.ratings != "Current"
+rating_unit(d) = pretty_unit(in_power(d) ? d.power : d.current)
+rating_value(line, I, d) = in_power(d) ? ustrip(parse_unit(d.power), mva(line, I)) :
+    in_unit(I, u"A", d.current)
+rating_text(line, I, d) = string(fmt(rating_value(line, I, d)), " ", rating_unit(d))
+rating_range_text(line, lo, hi, d) = string(fmt(rating_value(line, lo, d)), "–",
+    fmt(rating_value(line, hi, d)), " ", rating_unit(d))
+# The other of the two, to go beside it.
+other_text(line, I, d) = in_power(d) ? string(amps(I, d), " per conductor") :
+    power(line, I, d)
+rating_axis(d) = in_power(d) ? "Three-phase power ($(rating_unit(d)))" :
+    "Rating per conductor ($(rating_unit(d)))"
 function quantity_text(q)
     unit = unit_text(Unitful.unit(q))
     return string(fmt(ustrip(q)), unit == "°" ? "" : " ", unit)
@@ -40,17 +56,21 @@ ranges of the conductor's temperature and lowest height at it, the fraction of d
 below the required clearance, and the emergency ratings.
 """
 function results_table(scenarios, display)
-    header = ["Scenario", "Rating", "Rating 95%", "Power", "Current", "Temperature 95%",
-        "Lowest point 95%", "Below clearance", "STE", "LTE"]
+    p = in_power(display)
+    header = ["Scenario", "Rating", "Rating 95%", p ? "Per conductor" : "Power",
+        p ? "Operating" : "Current", "Temperature 95%", "Lowest point 95%",
+        "Below clearance", "STE", "LTE"]
     rows = map(scenarios) do s
         r, t, h = s.rating_range, s.temperature_range, s.height_range
-        d = s.dynamic
-        [s.name, amps(s.rating, display), shown_range(r.low, r.high, u"A", display.current),
-         power(s.line, s.rating, display), amps(s.current, display),
+        d, line = s.dynamic, s.line
+        [s.name, rating_text(line, s.rating, display),
+         rating_range_text(line, r.low, r.high, display),
+         p ? amps(s.rating, display) : power(line, s.rating, display),
+         rating_text(line, s.current, display),
          shown_range(t.low, t.high, u"°C", display.temperature),
          shown_range(h.low, h.high, u"m", display.height), percent(s.exceedance),
-         d isa String ? "—" : amps(d.short_term, display),
-         d isa String ? "—" : amps(d.long_term, display)]
+         d isa String ? "—" : rating_text(line, d.short_term, display),
+         d isa String ? "—" : rating_text(line, d.long_term, display)]
     end
     return (; header, rows)
 end
@@ -119,15 +139,20 @@ function scenario_summary(s, display)
     source = line.current === nothing ? " (the median rating)" : ""
     sections = [
         "Rating" => [
-            "At the entered weather: $(amps(s.rating, display)) per conductor, " *
-                power(line, s.rating, display),
-            "Over the uncertain inputs: median $(amps(r.median, display)), 95% " *
-                shown_range(r.low, r.high, u"A", display.current),
-            "Power, 95%: $(power(line, r.low, display)) to " *
+            "At the entered weather: " * (in_power(display) ?
+                "$(power(line, s.rating, display)), $(amps(s.rating, display)) per " *
+                "conductor" : "$(amps(s.rating, display)) per conductor, " *
+                power(line, s.rating, display)),
+            "Over the uncertain inputs: median " *
+                "$(rating_text(line, r.median, display)), 95% " *
+                rating_range_text(line, r.low, r.high, display),
+            in_power(display) ? "Per conductor, 95%: " *
+                shown_range(r.low, r.high, u"A", display.current) :
+                "Power, 95%: $(power(line, r.low, display)) to " *
                 power(line, r.high, display)],
         "At the operating current" => [
-            "Current: $(amps(s.current, display))$source, " *
-                power(line, s.current, display),
+            "Current: $(rating_text(line, s.current, display))$source, " *
+                other_text(line, s.current, display),
             "Conductor temperature: median $(degrees(t.median, display)), 95% " *
                 shown_range(t.low, t.high, u"°C", display.temperature),
             "Above the maximum temperature: " *
@@ -141,13 +166,14 @@ function scenario_summary(s, display)
     d = s.dynamic
     push!(sections, "Emergency (at the entered weather)" => d isa String ?
         ["Not computed: $d"] : [
-        "Operating: $(amps(d.operating, display)), at " *
+        "Operating: $(rating_text(line, d.operating, display)), at " *
             degrees(d.operating_temperature, display),
-        "Normal: $(amps(d.normal, display)), $(power(line, d.normal, display))",
-        "Long-term emergency: $(amps(d.long_term, display)), " *
-            power(line, d.long_term, display),
-        "Short-term emergency: $(amps(d.short_term, display)), " *
-            power(line, d.short_term, display),
+        "Normal: $(rating_text(line, d.normal, display)), " *
+            other_text(line, d.normal, display),
+        "Long-term emergency: $(rating_text(line, d.long_term, display)), " *
+            other_text(line, d.long_term, display),
+        "Short-term emergency: $(rating_text(line, d.short_term, display)), " *
+            other_text(line, d.short_term, display),
         "IEEE 738 steps and the ODE solver differ by at most $(fmt(d.difference)) K"])
     return sections
 end
@@ -199,7 +225,9 @@ function print_method(io::IO, study)
     25 °C and 200 °C; where the data sheet gives no 200 °C value and none is entered,
     the sheet's 25–75 °C line is extended (each line lists the values not on its
     sheet). Ratings are per conductor; power is ``\\sqrt{3}`` times the voltage, the
-    current and the conductors per phase, with no allowance for bundle effects.
+    current and the conductors per phase, with no allowance for bundle effects. This is
+    apparent power (MVA); real power (MW) is MVA times the power factor, which the study
+    does not take.
 
     **Uncertain weather.** Each weather case's air temperature, wind speed and wind
     angle are drawn $(a.samples) times (seed $(a.seed)), independently: the air

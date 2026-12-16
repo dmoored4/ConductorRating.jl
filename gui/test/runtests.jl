@@ -6,10 +6,67 @@ using ConductorRatingGUI, ConductorRating, Test, Unitful, Statistics
 using ConductorRatingGUI: new_state, handle!, split_value, convert_value, shown_labels,
     app, new_tabs, tab_changed!, GRACE, Sag, weather_samples, certainty_range,
     emergency_timeline, conductor_names, line_conductor, standard_draws, surface_samples,
-    logit, variance_share
+    logit, variance_share, check_inputs, preset_of, split_quantity, find_field,
+    WEATHER_PRESETS, STARTING_LINE
+
+# A session with the example study, as a user loads it.
+function example_state()
+    s = new_state()
+    handle!(s, Dict{String,Any}("action" => "example", "list" => "study"))
+    return s
+end
 
 event(action; kwargs...) = Dict{String,Any}("action" => action,
     (string(k) => v for (k, v) in kwargs)...)
+
+# A second line and weather case for the template's study, which has one of each.
+const SECOND = ConductorRatingGUI.TOML.parse("""
+[[lines]]
+name = "Arbutus 138 kV"
+family = "AAC"
+conductor = "Arbutus"
+emissivity = 0.5
+absorptivity = 0.5
+surface_certainty = 7
+voltage = "138 kV"
+conductors_per_phase = 1
+maximum_temperature = "90 °C"
+emergency_temperature = "110 °C"
+latitude = "40 °"
+elevation = "500 m"
+azimuth = "90 °"
+structure = "Wood H-frame"
+span_length = "200 m"
+attachment_height = "14 m"
+ground_clearance = "6.5 m"
+elastic_modulus = "55 GPa"
+thermal_expansion = 23
+reference_tension = 20
+reference_temperature = "15 °C"
+
+[[weather]]
+name = "Winter night"
+air_temperature = "0 °C"
+air_temperature_certainty = 7
+wind_speed = "2 m/s"
+wind_speed_certainty = 5
+wind_angle = "45 °"
+wind_angle_certainty = 5
+day_of_year = 15
+solar_time = "22 hr"
+""")
+
+const NAMES = ["Drake 230 kV / Summer afternoon", "Drake 230 kV / Winter night",
+    "Arbutus 138 kV / Summer afternoon", "Arbutus 138 kV / Winter night"]
+
+function four_scenarios()
+    inputs = report_inputs(report_template())
+    for list in ("lines", "weather")
+        append!(inputs[list], deepcopy(SECOND[list]))
+    end
+    inputs["report"]["scenarios"] = copy(NAMES)
+    return new_state(inputs)
+end
 
 @testset "ConductorRatingGUI" begin
     @testset "Sag" begin
@@ -102,12 +159,149 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
         @test certainty_range("wind_angle_certainty", 90u"°", 0) == "95%: any direction"
     end
 
-    s = new_state()
+    @testset "First open" begin
+        # Empty, which is no error; the page offers the example.
+        s = new_state()
+        @test isempty(s.inputs[]["lines"]) && isempty(s.inputs[]["weather"])
+        @test s.scenarios[] === nothing && !s.error[] && isempty(s.message[])
+        page = string(ConductorRatingGUI.outputs_drawing(s))
+        @test occursin("Load the example study", page)
+        @test occursin("No line yet", string(ConductorRatingGUI.inputs_drawing(s)))
+        handle!(s, event("dialog"; open = true))
+        @test s.error[] && !s.dialog[]
+        @test s.closed == Set(["analysis", "display"])
+
+        # The example is the template's study, complete, so its sections are closed.
+        s = example_state()
+        @test [x.name for x in s.scenarios[]] == NAMES[1:1] && !s.error[]
+        @test startswith(s.message[], "Rated 1 scenario in")
+        @test shown_labels(s.inputs[]) == NAMES[1:1]
+        template = report_inputs(report_template())
+        @test all(s.inputs[][k] == template[k] for k in ("lines", "weather", "analysis"))
+        @test s.closed == Set(["analysis", "display", "lines 1", "weather 1"])
+        # Loaded again, it adds to the list under another name and replaces nothing.
+        handle!(s, event("example"; list = "lines"))
+        @test [l["name"] for l in s.inputs[]["lines"]] == ["Drake 230 kV", "Drake 230 kV 2"]
+        handle!(s, event("remove"; list = "lines", index = 2))
+
+        # An added line or weather case copies the last one as it is now, under a new
+        # name; it is open, and its own from then on.
+        for (list, key, value, name) in (("lines", "emissivity", "0.7", "Line 2"),
+                ("weather", "air_temperature", "28", "Weather case 2"))
+            handle!(s, event("set"; path = Any[list, 1, key], value))
+            handle!(s, event("add"; list))
+            a, b = s.inputs[][list]
+            @test b["name"] == name
+            @test delete!(copy(a), "name") == delete!(copy(b), "name")
+            handle!(s, event("set"; path = Any[list, 2, key], value = "0.6"))
+            @test a[key] != b[key]
+        end
+        @test length(s.scenarios[]) == 4
+        @test shown_labels(s.inputs[]) == [x.name for x in s.scenarios[]]
+
+        # Sections stay open or closed with their line when one before them is removed,
+        # and a line added in a removed one's place is open.
+        handle!(s, event("remove"; list = "lines", index = 1))
+        @test !("lines 1" in s.closed)
+        handle!(s, event("add"; list = "lines"))
+        handle!(s, event("toggle"; section = "lines 2", open = false))
+        handle!(s, event("remove"; list = "lines", index = 2))
+        handle!(s, event("add"; list = "lines"))
+        @test !("lines 2" in s.closed)
+
+        # A study opened from a file has its groups open and the sections in them closed.
+        handle!(s, event("open"; name = "x.qmd", text = report(four_scenarios().inputs[])))
+        @test s.closed == Set(["analysis", "display", "lines 1", "lines 2", "weather 1",
+            "weather 2"])
+    end
+
+    @testset "Filling in" begin
+        s = new_state()
+        set!(list, key, value) = handle!(s, event("set"; path = Any[list, 1, key], value))
+        handle!(s, event("add"; list = "lines"))
+        line = only(s.inputs[]["lines"])
+        @test line == merge(STARTING_LINE, Dict("name" => "Line 1"))
+        # What is missing is listed, and is no error.
+        @test !s.error[] && s.scenarios[] === nothing
+        place, labels = only(s.missing[])
+        @test place == "Line 1" && "Conductor" in labels && !("Operating current" in labels)
+        @test occursin("Still needed", string(ConductorRatingGUI.outputs_drawing(s)))
+
+        # A unit chosen before its number is kept for it, and a wrong number keeps its
+        # unit, in which the next one is read.
+        span = find_field("lines", "span_length")
+        handle!(s, event("unit"; path = Any["lines", 1, "span_length"], unit = "ft"))
+        @test split_quantity(span, line["span_length"]) == ("", "ft") && !s.error[]
+        @test "Span length" in last(only(s.missing[]))
+        set!("lines", "span_length", "abc")
+        @test s.error[] && s.invalid[] == ["lines", 1, "span_length"]
+        set!("lines", "span_length", "900")
+        @test line["span_length"] == "900 ft" && !s.error[] && s.invalid[] === nothing
+
+        # The wrong input's section opens, and its fold, to show it.
+        handle!(s, event("toggle"; section = "lines 1", open = false))
+        set!("lines", "elastic_modulus", "stiff")
+        @test !("lines 1" in s.closed) && "lines 1 more Structure and sag" in s.unfolded
+        set!("lines", "elastic_modulus", "")
+        handle!(s, event("toggle"; section = "lines 1 more Structure and sag",
+            open = false))
+        @test isempty(s.unfolded)
+
+        # A fold opens once the rest of its group is given and it still needs something.
+        set!("lines", "structure", "Steel monopole")
+        @test s.unfolded == Set(["lines 1 more Structure and sag"])
+        # A line is drawn as soon as it is complete, before there is any weather.
+        for (key, value) in example_state().inputs[]["lines"][1]
+            number = value isa String && key != "name" && key != "structure" ?
+                first(split_value(value)) : string(value)
+            key == "name" || set!("lines", key, number)
+        end
+        @test isempty(s.missing[]) && s.scenarios[] === nothing && !s.error[]
+        @test occursin("<svg", string(ConductorRatingGUI.inputs_drawing(s)))
+
+        handle!(s, event("add"; list = "weather"))
+        @test s.missing[][1][1] == "Weather case 1"
+        handle!(s, event("preset"; index = 1, name = "Winter day"))
+        @test !s.error[] && length(s.scenarios[]) == 1
+        @test s.scenarios[][1].name == "Line 1 / Winter day"
+    end
+
+    @testset "Weather presets" begin
+        s = example_state()
+        @test preset_of(s.inputs[]["weather"][1]) == "Summer day"
+        # A name of the user's own stays; one the GUI gave follows the preset.
+        handle!(s, event("preset"; index = 1, name = "Winter night"))
+        @test s.inputs[]["weather"][1]["name"] == "Summer afternoon"
+        handle!(s, event("add"; list = "weather"))
+        for name in first.(WEATHER_PRESETS)
+            handle!(s, event("preset"; index = 2, name))
+            case = s.inputs[]["weather"][2]
+            @test case["name"] == name == preset_of(case) && !s.error[]
+            @test length(s.scenarios[]) == 2
+        end
+        handle!(s, event("add"; list = "weather"))
+        handle!(s, event("preset"; index = 3, name = "Winter night"))
+        @test s.inputs[]["weather"][3]["name"] == "Winter night 2"
+        # Changing a case leaves the preset itself as it was.
+        handle!(s, event("set"; path = Any["weather", 3, "air_temperature"], value = "-5"))
+        @test preset_of(s.inputs[]["weather"][3]) == ""
+        @test preset_of(s.inputs[]["weather"][2]) == "Winter night"
+        # Colder air and no sun rate higher, with the presets' one wind.
+        rating = Dict(map(WEATHER_PRESETS) do (name, _)
+            handle!(s, event("preset"; index = 2, name))
+            name => s.scenarios[][2].rating
+        end)
+        @test rating["Winter night"] > rating["Winter day"] > rating["Spring or fall day"] >
+            rating["Summer day"]
+        @test rating["Summer night"] > rating["Summer day"]
+        handle!(s, event("preset"; index = 1, name = "Monsoon"))
+        @test s.error[]
+    end
+
+    s = four_scenarios()
     @test length(s.scenarios[]) == 4 && !s.error[]
     @test startswith(s.message[], "Rated 4 scenarios")
-    names = ["Drake 230 kV / Summer afternoon", "Drake 230 kV / Winter night",
-        "Arbutus 138 kV / Summer afternoon", "Arbutus 138 kV / Winter night"]
-    @test [x.name for x in s.scenarios[]] == names
+    @test [x.name for x in s.scenarios[]] == NAMES
 
     @testset "Results" begin
         for x in s.scenarios[]
@@ -186,17 +380,40 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
         # Display units redraw the results in another unit.
         handle!(s, event("set"; path = Any["display", "current"], value = "kA"))
         @test s.study[].display.current == "kA" && !s.error[]
+
+        # Ratings in power, the template's choice: the table and the plots show MVA.
+        @test s.study[].display.ratings == "Power"
+        x = s.scenarios[][1]
+        table = ConductorRatingGUI.results_table(s.scenarios[], s.study[].display)
+        @test endswith(table.rows[1][2], "MV·A") && endswith(table.rows[1][4], "kA")
+        mva = ustrip(u"MV*A", ConductorRatingGUI.mva(x.line, x.rating))
+        @test ConductorRatingGUI.rating_value(x.line, x.rating, s.study[].display) ≈ mva
+        for plot in ConductorRatingGUI.PLOTS
+            handle!(s, event("plot"; name = plot))
+            @test occursin("<svg", string(ConductorRatingGUI.outputs_drawing(s)))
+        end
+        # Ratings in current, per conductor.
+        handle!(s, event("set"; path = Any["display", "ratings"], value = "Current"))
+        @test s.study[].display.ratings == "Current" && !s.error[]
+        table = ConductorRatingGUI.results_table(s.scenarios[], s.study[].display)
+        @test endswith(table.rows[1][2], " kA") && endswith(table.rows[1][4], "MV·A")
+        # A study saved before the choice shows power.
+        delete!(s.inputs[]["display"], "ratings")
+        handle!(s, event("set"; path = Any["display", "current"], value = "A"))
+        @test !s.error[] && s.study[].display.ratings === nothing
+        table = ConductorRatingGUI.results_table(s.scenarios[], s.study[].display)
+        @test endswith(table.rows[1][2], "MV·A")
     end
 
     @testset "Selection" begin
-        s = new_state()
+        s = four_scenarios()
         # The matrix and the table select one scenario at a time.
         handle!(s, event("select"; index = 4))
         @test s.selected[] == 4 && !s.error[]
         handle!(s, event("select"; index = 9))
         @test s.error[] && s.selected[] == 4
         # The detail plots draw the selected scenario with its line's other weather cases.
-        @test [x.name for (_, x) in ConductorRatingGUI.line_scenarios(s)] == names[3:4]
+        @test [x.name for (_, x) in ConductorRatingGUI.line_scenarios(s)] == NAMES[3:4]
         for plot in ConductorRatingGUI.PLOTS
             handle!(s, event("plot"; name = plot))
             @test occursin("<svg", string(ConductorRatingGUI.outputs_drawing(s)))
@@ -206,7 +423,7 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
         handle!(s, event("plot"; name = "Pie"))
         @test s.error[]
         # Renaming, adding and removing keep the report's choice of scenarios.
-        s.inputs[]["report"]["scenarios"] = names[1:2]
+        s.inputs[]["report"]["scenarios"] = NAMES[1:2]
         handle!(s, event("set"; path = Any["lines", 1, "name"], value = "Drake"))
         @test shown_labels(s.inputs[]) ==
             ["Drake / Summer afternoon", "Drake / Winter night"]
@@ -219,11 +436,14 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
         @test length(s.scenarios[]) == 4
         handle!(s, event("remove"; list = "lines", index = 2))
         handle!(s, event("remove"; list = "lines", index = 1))
-        @test s.error[] && occursin("at least one line", s.message[])
+        # With the last line gone, the study is empty again, and no error.
+        @test isempty(s.inputs[]["lines"]) && s.scenarios[] === nothing && !s.error[]
+        handle!(s, event("add"; list = "lines"))
+        @test s.inputs[]["lines"][1]["name"] == "Line 1"
     end
 
     @testset "Surface and sensitivity" begin
-        s = new_state()
+        s = four_scenarios()
         drake = s.scenarios[][1:2]          # Drake: Summer afternoon, Winter night
         for x in drake
             sens = x.sensitivity
@@ -261,7 +481,7 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
     end
 
     @testset "Reports" begin
-        s = new_state()
+        s = four_scenarios()
         inputs = s.inputs[]
         text = report(inputs)
         @test report_inputs(text) == inputs
@@ -278,7 +498,7 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
         handle!(s, event("save"; name = "my study", scenarios = Any[],
             outputs = ["Results table"]))
         @test s.error[] && occursin("at least one scenario", s.message[])
-        handle!(s, event("save"; name = "my study", scenarios = names[1:2],
+        handle!(s, event("save"; name = "my study", scenarios = NAMES[1:2],
             outputs = ["Results table", "Ratings"]))
         saved = s.download[]
         @test saved["name"] == "my study.qmd" && !s.dialog[]
@@ -287,7 +507,7 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
         t = new_state()
         handle!(t, event("open"; name = "my study.qmd", text = saved["text"]))
         @test t.inputs[] == s.inputs[] && !t.error[]
-        @test shown_labels(t.inputs[]) == names[1:2]
+        @test shown_labels(t.inputs[]) == NAMES[1:2]
         handle!(t, event("open"; name = "x.qmd", text = "no inputs here"))
         @test t.error[] && occursin("no inputs cell", t.message[])
     end
@@ -312,8 +532,19 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
     sleep(GRACE + 1)
     @test !isopen(server) && isopen(shared)
 
+    # With its port taken, the GUI uses another, but not behind a public link, which
+    # would lead to whatever holds the port.
+    first_gui = ConductorRatingGUI.serve(; port = 18080, open_browser = false)
+    taken = first_gui.port
+    second_gui = ConductorRatingGUI.serve(; port = taken, open_browser = false)
+    @test second_gui.port != taken
+    @test_throws "port $taken is in use" ConductorRatingGUI.serve(; port = taken,
+        public_url = "https://example.com")
+    close(second_gui)
+    close(first_gui)
+
     # The Inputs tab is an SVG drawing, or says why the inputs cannot be drawn.
-    fresh = new_state()
+    fresh = example_state()
     drawing = string(ConductorRatingGUI.inputs_drawing(fresh))
     @test occursin("<svg", drawing) && !occursin("<?xml", drawing)
     handle!(fresh, event("set"; path = Any["lines", 1, "span_length"], value = "abc"))

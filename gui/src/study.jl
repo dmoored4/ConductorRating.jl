@@ -22,21 +22,22 @@ const LINE_GROUPS = [
                 "deviation 1.5 at 0, none at 10), correlated by the Settings' " *
                 "correlation: both rise as a conductor weathers."),
         quantity_field("specific_heat", "Specific heat", SPECIFIC_HEAT_UNITS;
-            optional = true,
+            optional = true, more = true,
             note = "AAAC: the alloy; ACAR: the alloy wires; ACCC/TW: the core. Empty " *
                 "for AAC and ACSR (IEEE 738 Table 7). Needed for emergency ratings."),
         quantity_field("resistance_200", "Resistance at 200 °C", RESISTANCE_UNITS;
-            optional = true,
+            optional = true, more = true,
             note = "ac, from the manufacturer. Empty: the sheet's 25–75 °C line " *
                 "extended (not on the sheet)."),
     ],
     "Operation" => [
         quantity_field("voltage", "Voltage", VOLTAGE_UNITS; note = "Line to line."),
-        number_field("conductors_per_phase", "Conductors per phase"),
+        number_field("conductors_per_phase", "Conductors per phase"; more = true),
         quantity_field("maximum_temperature", "Maximum temperature", TEMPERATURE_UNITS;
             note = "The normal rating's limit (from sag and clearance, or the conductor)."),
         quantity_field("emergency_temperature", "Emergency temperature", TEMPERATURE_UNITS),
         quantity_field("current", "Operating current", CURRENT_UNITS; optional = true,
+            more = true,
             note = "Per conductor. Empty: the median rating of each weather case."),
     ],
     "Location" => [
@@ -54,14 +55,14 @@ const LINE_GROUPS = [
             note = "Of the conductor, at both structures, above flat ground."),
         quantity_field("ground_clearance", "Required clearance", LENGTH_UNITS;
             note = "Lowest conductor height allowed (in the US, from the NESC)."),
-        quantity_field("elastic_modulus", "Elastic modulus", MODULUS_UNITS;
+        quantity_field("elastic_modulus", "Elastic modulus", MODULUS_UNITS; more = true,
             note = "Of the whole conductor, from the manufacturer."),
-        number_field("thermal_expansion", "Thermal expansion (10⁻⁶/K)";
+        number_field("thermal_expansion", "Thermal expansion (10⁻⁶/K)"; more = true,
             note = "Of the whole conductor, from the manufacturer."),
-        number_field("reference_tension", "Tension (% of rated strength)";
+        number_field("reference_tension", "Tension (% of rated strength)"; more = true,
             note = "Horizontal tension at the reference temperature."),
         quantity_field("reference_temperature", "Reference temperature",
-            TEMPERATURE_UNITS),
+            TEMPERATURE_UNITS; more = true),
     ],
 ]
 
@@ -89,19 +90,23 @@ const WEATHER_GROUPS = [
 ]
 
 const ANALYSIS_FIELDS = [
-    number_field("samples", "Samples";
+    number_field("samples", "Samples"; more = true,
         note = "Draws of the uncertain weather and surface."),
-    number_field("seed", "Random seed"; note = "The same seed gives the same draws."),
-    number_field("surface_correlation", "Correlation of ε and α";
+    number_field("seed", "Random seed"; more = true,
+        note = "The same seed gives the same draws."),
+    number_field("surface_correlation", "Correlation of ε and α"; more = true,
         note = "−1 to 1, of their log-odds. Both rise as a conductor weathers; 0.9 is " *
             "a judgment, not a published value."),
     quantity_field("short_term_duration", "Short-term emergency", DURATION_UNITS),
     quantity_field("long_term_duration", "Long-term emergency", DURATION_UNITS),
-    quantity_field("post_emergency_duration", "Post-emergency shown", DURATION_UNITS),
-    quantity_field("time_step", "IEEE 738 time step", DURATION_UNITS),
+    quantity_field("post_emergency_duration", "Post-emergency shown", DURATION_UNITS;
+        more = true),
+    quantity_field("time_step", "IEEE 738 time step", DURATION_UNITS; more = true),
 ]
 
 const DISPLAY_FIELDS = [
+    choice_field("ratings", "Ratings in", ["Power", "Current"]; optional = true,
+        note = "The line's three-phase power, or the current per conductor. " * POWER_NOTE),
     unit_field("current", "Current", CURRENT_UNITS),
     unit_field("power", "Power", POWER_UNITS),
     unit_field("temperature", "Temperature", TEMPERATURE_UNITS),
@@ -169,6 +174,53 @@ function read_weather(inputs, i)
     day = whole_number(v.day_of_year, "Day of year", place)
     time = SolarTime(; day_of_year = day, solar_time = v.solar_time)
     return (; name, merge(v, (; day_of_year = day))..., time)
+end
+
+# Every table of inputs with fields: its path, the table, its groups of fields, and its
+# name in messages, as `read_line` and the others give it.
+function input_tables(inputs)
+    place(x, label, i) = (name = strip(string(get(x, "name", "")));
+        isempty(name) ? "$label $i" : String(name))
+    return [
+        [(; path = Any["lines", i], table = x, groups = LINE_GROUPS,
+            place = place(x, "Line", i)) for (i, x) in enumerate(inputs["lines"])];
+        [(; path = Any["weather", i], table = x, groups = WEATHER_GROUPS,
+            place = place(x, "Weather case", i))
+            for (i, x) in enumerate(inputs["weather"])];
+        (; path = Any["analysis"], table = get(inputs, "analysis", Dict()),
+            groups = ["" => ANALYSIS_FIELDS], place = "Analysis");
+        (; path = Any["display"], table = get(inputs, "display", Dict()),
+            groups = ["" => DISPLAY_FIELDS], place = "Display units")]
+end
+
+"""
+    check_inputs(inputs) -> (; invalid, missing)
+
+What keeps a study from being read, told apart: `invalid`, the path and the message of
+the first value entered that cannot be used (or `nothing`), and `missing`, the labels of
+the required inputs not given yet, by line, weather case or table.
+"""
+function check_inputs(inputs)
+    missing = Pair{String,Vector{String}}[]
+    for (; path, table, groups, place) in input_tables(inputs)
+        labels = String[]
+        for (_, fields) in groups, f in fields
+            value = get(table, f.key, nothing)
+            if is_blank(f, value)
+                f.optional || push!(labels, f.label)
+                continue
+            end
+            try
+                parse_field(f, value, place)
+            catch err
+                err isa ArgumentError || rethrow()
+                return (; invalid = (; path = Any[path; f.key],
+                    message = error_message(err)), missing)
+            end
+        end
+        isempty(labels) || push!(missing, place => labels)
+    end
+    return (; invalid = nothing, missing)
 end
 
 function read_list(inputs, key, read_item, label)
