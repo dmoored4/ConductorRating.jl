@@ -203,9 +203,11 @@ function table_view(events, state)
     end
     header = DOM.tr([DOM.th(h) for h in table.header]...)
     return DOM.div(DOM.table(DOM.thead(header), DOM.tbody(rows...)),
-        DOM.p("Ratings are per conductor. 95%: the range of 95% of the draws of the " *
+        DOM.p((in_power(state.study[].display) ? "Ratings are three-phase power. " :
+            "Ratings are per conductor. ") * "95%: the range of 95% of the draws of the " *
             "uncertain weather and surface. STE and LTE: short- and long-term " *
-            "emergency ratings, at the entered weather. Click a row for its summary.";
+            "emergency ratings, at the entered weather. Click a row for its summary. " *
+            POWER_NOTE;
             class = "hint"))
 end
 
@@ -216,15 +218,20 @@ function current_slider(events, state)
     i = findfirst(l -> l["name"] == s.line.name, state.inputs[]["lines"])
     top = 50 * ceil(1.5 * s.rating_range.high / 50)
     value = round(Int, s.current)
-    show_value = js"e => { e.target.nextElementSibling.textContent =
-        e.target.value + ' A'; }"
+    # With ratings in power, the line's power at the current too: the slider stays in A.
+    d = state.study[].display
+    per_amp, unit = in_power(d) ? (rating_value(s.line, 1, d), rating_unit(d)) : (0.0, "")
+    shown = in_power(d) ? "$value A, $(rating_text(s.line, value, d))" : "$value A"
+    show_value = js"e => { const v = Number(e.target.value);
+        e.target.nextElementSibling.textContent = v + ' A' + ($(per_amp) > 0 ?
+            ', ' + Number((v * $(per_amp)).toPrecision(4)) + ' ' + $(unit) : ''); }"
     return DOM.span(DOM.span("Current"; class = "label",
             title = "Operating current of $(s.line.name), the selected scenario's line"),
         DOM.input(; type = "range", min = "0", max = string(Int(top)), step = "10",
             value = string(value), oninput = show_value,
             onchange = js"e => $(events).notify({action: 'current', line: $(i),
                 value: Number(e.target.value)})"),
-        DOM.span("$value A"; class = "value"),
+        DOM.span(shown; class = "value"),
         DOM.button("Median"; class = "small",
             title = "Use the median rating of each weather case",
             onclick = js"e => $(events).notify({action: 'current', line: $(i),

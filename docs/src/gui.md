@@ -121,7 +121,11 @@ section.
 - **Resistance above 100 °C.** IEEE 738 needs the resistance at 200 °C there. Where the
   sheet gives none and none is entered, the sheet's 25–75 °C line is extended, as
   ConductorRating does for ACCC/TW, and the line's notes say so.
-- **Ratings are per conductor**; power is √3 × voltage × current × conductors per phase.
+- **Ratings are the line's three-phase power**, or the current per conductor when
+  Settings says so; power is √3 × voltage × current × conductors per phase. This is
+  apparent power (MVA): real power is MW = MVA × power factor (at 0.95, 100 MVA
+  carries 95 MW). The power factor is the system's, not the conductor's, so the GUI
+  does not take one.
 - **Sag** (the `Sag` module, kept apart from the rating): one level span over flat
   ground, a catenary, linear thermal expansion and elastic strain from a tension at a
   reference temperature. No creep, nonlinear stress-strain, ACSR knee point, ice, wind

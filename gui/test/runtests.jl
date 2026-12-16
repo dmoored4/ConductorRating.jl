@@ -186,6 +186,29 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
         # Display units redraw the results in another unit.
         handle!(s, event("set"; path = Any["display", "current"], value = "kA"))
         @test s.study[].display.current == "kA" && !s.error[]
+
+        # Ratings in power, the template's choice: the table and the plots show MVA.
+        @test s.study[].display.ratings == "Power"
+        x = s.scenarios[][1]
+        table = ConductorRatingGUI.results_table(s.scenarios[], s.study[].display)
+        @test endswith(table.rows[1][2], "MV·A") && endswith(table.rows[1][4], "kA")
+        mva = ustrip(u"MV*A", ConductorRatingGUI.mva(x.line, x.rating))
+        @test ConductorRatingGUI.rating_value(x.line, x.rating, s.study[].display) ≈ mva
+        for plot in ConductorRatingGUI.PLOTS
+            handle!(s, event("plot"; name = plot))
+            @test occursin("<svg", string(ConductorRatingGUI.outputs_drawing(s)))
+        end
+        # Ratings in current, per conductor.
+        handle!(s, event("set"; path = Any["display", "ratings"], value = "Current"))
+        @test s.study[].display.ratings == "Current" && !s.error[]
+        table = ConductorRatingGUI.results_table(s.scenarios[], s.study[].display)
+        @test endswith(table.rows[1][2], " kA") && endswith(table.rows[1][4], "MV·A")
+        # A study saved before the choice shows power.
+        delete!(s.inputs[]["display"], "ratings")
+        handle!(s, event("set"; path = Any["display", "current"], value = "A"))
+        @test !s.error[] && s.study[].display.ratings === nothing
+        table = ConductorRatingGUI.results_table(s.scenarios[], s.study[].display)
+        @test endswith(table.rows[1][2], "MV·A")
     end
 
     @testset "Selection" begin

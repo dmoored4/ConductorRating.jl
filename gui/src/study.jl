@@ -102,6 +102,8 @@ const ANALYSIS_FIELDS = [
 ]
 
 const DISPLAY_FIELDS = [
+    choice_field("ratings", "Ratings in", ["Power", "Current"]; optional = true,
+        note = "The line's three-phase power, or the current per conductor. " * POWER_NOTE),
     unit_field("current", "Current", CURRENT_UNITS),
     unit_field("power", "Power", POWER_UNITS),
     unit_field("temperature", "Temperature", TEMPERATURE_UNITS),

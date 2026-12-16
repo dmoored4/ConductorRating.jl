@@ -31,6 +31,11 @@ const MODULUS_UNITS = ["GPa", "psi"]
 const SPECIFIC_HEAT_UNITS = ["J/(kg*K)"]
 const RESISTANCE_UNITS = ["Ω/km", "Ω/mi", "Ω/ft"]
 
+# Shown with the choice of ratings in current or power, and under the results table.
+const POWER_NOTE = "Power is three-phase apparent power (MVA): √3 × voltage × current × " *
+    "conductors per phase. Real power is MW = MVA × power factor (at 0.95, 100 MVA " *
+    "carries 95 MW); the power factor is the system's, not the conductor's."
+
 const NUMBER = raw"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 const NUMBER_AND_UNIT = Regex("^\\s*($NUMBER)\\s*(.*?)\\s*\$")
 
