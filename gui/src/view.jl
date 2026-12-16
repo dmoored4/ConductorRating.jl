@@ -36,12 +36,15 @@ function file_button(events, title, accept, event; class = "button small")
         class)
 end
 
+# The label, with an ⓘ that shows the field's explanation on hover or keyboard focus.
 function field_label(field)
-    isempty(field.info) && return DOM.label(field.label)
-    # An ⓘ by the label shows the field's explanation on hover, or on keyboard focus.
-    return DOM.label(field.label, DOM.span("i", DOM.span(field.info; class = "tip");
-        class = "info", tabindex = "0"))
+    text = filter(!isempty, [field.note, field.info])
+    isempty(text) && return DOM.label(field.label)
+    return DOM.label(field.label, "\u2060", info_icon(text...))
 end
+
+info_icon(text...) = DOM.span("i", DOM.span([DOM.p(t) for t in text]...; class = "tip");
+    class = "info", tabindex = "0")
 
 # The 95% range shown under a certainty slider, from the value it belongs to (for the
 # surface, the emissivity and absorptivity).
@@ -66,14 +69,15 @@ end
 
 # One field: label, value, and a unit menu for quantities. A certainty is a slider from
 # low to high with its 95% range under it; a conductor, a menu of its family's sheet.
-function field_row(events, inputs, path, field)
+function field_row(events, state, path, field)
+    inputs = state.inputs[]
     value = get_input(inputs, path)
     set = send(events, Dict("action" => "set", "path" => path), "value: e.target.value")
     label = field_label(field)
     optional = field.optional ? (; placeholder = "optional") : (;)
-    note = field.note
+    note = ""
     if field.type === :quantity
-        number, unit = split_value(string(value))
+        number, unit = split_quantity(field, string(value))
         box = DOM.input(; type = "text", value = number, onchange = set, optional...)
         menu = select_menu(field.options, isempty(unit) ? first(field.options) : unit,
             send(events, Dict("action" => "unit", "path" => path), "unit: e.target.value"))
@@ -98,16 +102,75 @@ function field_row(events, inputs, path, field)
             class = "wide")]
     end
     notes = isempty(note) ? () : (DOM.div(note; class = "note"),)
-    return DOM.div(row..., notes...; class = "field")
+    # The id names the field, for the page to keep the cursor in it (KEEP_FOCUS).
+    return DOM.div(row..., notes...; id = "field " * join(path, " "),
+        class = path == state.invalid[] ? "field invalid" : "field")
 end
 
-# A collapsible section; its open/closed state survives the form being drawn again.
-function section(events, state, key, title, content...; buttons = (), class = "section")
+# A collapsible section; its open/closed state survives the form being drawn again. With
+# its values in `brief`, its heading tells them while it is closed.
+function section(events, state, key, title, content...; buttons = (), class = "section",
+        open = !(key in state.closed), brief = ())
     toggle = js"e => $(events).notify({action: 'toggle', section: $(key),
         open: e.target.open})"
-    attributes = key in state.closed ? (;) : (; open = true)
-    return DOM.details(DOM.summary(DOM.span(title), buttons...),
+    attributes = open ? (; open = true) : (;)
+    return DOM.details(DOM.summary(DOM.span(title; class = "title"), brief..., buttons...),
         DOM.div(content...; class = "fields"); class, ontoggle = toggle, attributes...)
+end
+
+# A group's fields, those seldom changed (`more`) in a fold whose heading states their
+# values.
+function group_rows(events, state, path, title, fields)
+    row(f) = field_row(events, state, Any[path; f.key], f)
+    folded = filter(f -> f.more, fields)
+    rows = Any[row(f) for f in fields if !f.more]
+    isempty(folded) && return rows
+    key = fold_key(path, title)
+    values = live_text(() -> in_effect(state.inputs[], path, folded), state)
+    push!(rows, section(events, state, key, "More", map(row, folded)...; class = "more",
+        open = key in state.unfolded, brief = (DOM.span(values; class = "brief"),)))
+    return rows
+end
+
+# Text that follows the inputs: every change to them bumps `drawing`. The form may have
+# been drawn again without the item it is about: then there is nothing to say.
+live_text(text, state) = map(state.drawing) do _
+    try
+        text()
+    catch err
+        err isa BoundsError || rethrow()
+        ""
+    end
+end
+
+function table_at(inputs, path)
+    for p in path
+        inputs = inputs[p]
+    end
+    return inputs
+end
+
+# "Conductors per phase: 1 · Operating current: not given": the folded fields' values.
+function in_effect(inputs, path, fields)
+    table = table_at(inputs, path)
+    texts = map(fields) do f
+        value = get(table, f.key, nothing)
+        is_blank(f, value) ? "$(f.label): $(f.optional ? "not given" : "needed")" :
+            "$(f.label): $(value_text(value))"
+    end
+    return join(texts, " · ")
+end
+
+value_text(value) = value isa AbstractFloat ? format_number(value) :
+    replace(pretty_unit(string(value)), " °" => "°")
+
+# A line or a weather case in a few words, for its heading.
+function brief(inputs, list, i)
+    item = inputs[list][i]
+    keys = list == "lines" ? ["family", "conductor", "maximum_temperature"] :
+        ["air_temperature", "wind_speed", "solar_time"]
+    given = [k for k in keys if !is_blank(find_field(list, k), get(item, k, nothing))]
+    return join([value_text(item[k]) for k in given], " · ")
 end
 
 function remove_button(events, list, i)
@@ -117,13 +180,32 @@ function remove_button(events, list, i)
 end
 
 # A line or a weather case: its name, then its fields in their groups.
-function item_rows(events, inputs, list, i, groups)
-    rows = Any[field_row(events, inputs, [list, i, "name"], text_field("name", "Name"))]
+function item_rows(events, state, list, i, groups)
+    rows = Any[field_row(events, state, Any[list, i, "name"], text_field("name", "Name"))]
+    list == "weather" && push!(rows, preset_row(events, state.inputs[]["weather"][i], i))
     for (title, fields) in groups
         push!(rows, DOM.div(title; class = "group"))
-        append!(rows, [field_row(events, inputs, [list, i, f.key], f) for f in fields])
+        append!(rows, group_rows(events, state, Any[list, i], title, fields))
     end
     return rows
+end
+
+# The menu of weather presets. It shows the preset whose values the case has, and
+# "custom" once one is changed.
+function preset_row(events, case, i)
+    current = preset_of(case)
+    names = first.(WEATHER_PRESETS)
+    blank = any(f -> !f.optional && is_blank(f, get(case, f.key, nothing)),
+        weather_fields())
+    menu = DOM.select(
+        (isempty(current) ? (DOM.option(blank ? "choose…" : "custom"; value = "",
+            selected = true, disabled = true),) : ())...,
+        [n == current ? DOM.option(n; value = n, selected = true) :
+            DOM.option(n; value = n) for n in names]...;
+        class = "wide", onchange = send(events,
+            Dict("action" => "preset", "index" => i), "name: e.target.value"))
+    return DOM.div(DOM.label("Preset", info_icon(PRESET_INFO)), menu; class = "field",
+        id = "field weather $i preset")
 end
 
 # The form in its hierarchy: the study's title, then the lines, the weather cases and the
@@ -134,17 +216,21 @@ function inputs_form(events, state)
         class = "section outer")
     function items(list, label, groups)
         sections = [section(events, state, "$list $i", x["name"],
-            item_rows(events, inputs, list, i, groups)...;
-            buttons = (remove_button(events, list, i),))
+            item_rows(events, state, list, i, groups)...;
+            buttons = (remove_button(events, list, i),),
+            brief = (DOM.span(live_text(() -> brief(state.inputs[], list, i), state);
+                class = "brief"),))
             for (i, x) in enumerate(inputs[list])]
-        add = DOM.button("Add $label"; class = "add",
+        add = DOM.button("Add $label";
+            title = isempty(inputs[list]) ? "" : "Starts as a copy of the last one",
             onclick = js"e => $(events).notify({action: 'add', list: $(list)})")
-        return [sections; add]
+        return [sections; DOM.div(add, example_button(events, list, "Load example");
+            class = "adds")]
     end
     table(key, title, fields) = section(events, state, key, title,
-        [field_row(events, inputs, [key, f.key], f) for f in fields]...)
+        group_rows(events, state, Any[key], "", fields)...)
     return DOM.div(
-        section(events, state, "study", "Study", field_row(events, inputs, ["title"],
+        section(events, state, "study", "Study", field_row(events, state, Any["title"],
             text_field("title", "Title"))),
         group("lines", "Lines ($(length(inputs["lines"])))",
             items("lines", "line", LINE_GROUPS)...),
@@ -156,6 +242,10 @@ function inputs_form(events, state)
             table("analysis", "Analysis", ANALYSIS_FIELDS),
             table("display", "Display units", DISPLAY_FIELDS)))
 end
+
+example_button(events, list, title; class = "") = DOM.button(title; class,
+    title = "Adds a complete set of illustrative inputs, to be changed as needed",
+    onclick = js"e => $(events).notify({action: 'example', list: $(list)})")
 
 hex(color) = "#" * Makie.Colors.hex(color)
 swatch(k) = DOM.span(""; class = "swatch", style = "background: $(hex(scenario_color(k)))")
@@ -175,6 +265,8 @@ end
 function scenario_matrix(events, state)
     inputs = state.inputs[]
     cases = inputs["weather"]
+    (isempty(cases) || isempty(inputs["lines"])) &&
+        return DOM.p("One per line and weather case."; class = "empty")
     sel = state.scenarios[] === nothing ? 0 : selected(state)
     head = DOM.tr(DOM.th(""), [DOM.th(w["name"]) for w in cases]...)
     rows = map(enumerate(inputs["lines"])) do (i, l)
@@ -192,8 +284,7 @@ end
 # The results table, under the chart: one row per scenario. A click on a row selects the
 # scenario, as the matrix does.
 function table_view(events, state)
-    state.scenarios[] === nothing && return DOM.p("No results: see the message above.";
-        class = "empty")
+    state.scenarios[] === nothing && return DOM.div()     # the chart's place says why
     table = results_table(state.scenarios[], state.study[].display)
     sel = selected(state)
     rows = map(enumerate(table.rows)) do (k, row)
@@ -250,6 +341,7 @@ function chart_controls(events, state)
             slider...; class = "controls")
     end
     lines = state.inputs[]["lines"]
+    isempty(lines) && return DOM.div(; class = "controls")
     names = [string(i) for i in eachindex(lines)]
     return DOM.div(DOM.span("Line"; class = "label"),
         select_menu(names, string(state.line[]),
@@ -280,7 +372,9 @@ function toolbar(events, state)
             class = "button"),
         DOM.button("Save .qmd…";
             onclick = js"e => $(events).notify({action: 'dialog', open: true})"),
-        message,
+        # A click on an error shows the field it is about.
+        DOM.span(message; onclick = js"""e => document.querySelector('.field.invalid')
+            ?.scrollIntoView({block: 'center', behavior: 'smooth'})"""),
         DOM.span("IEEE 738, clear day"; class = "badge plain"),
         DOM.a("Docs"; href = DOCS_PAGE, target = "_blank", class = "badge",
             title = "How the GUI works, and what the reports are for");
@@ -352,10 +446,30 @@ function save_dialog(events, state)
         class = "dialog"); class = "overlay")
 end
 
+# In place of a chart without results: what is wrong, or what is still to be given, and
+# in an empty study, where to start.
+function no_results_view(state, events)
+    isempty(state.problem[]) ||
+        return DOM.div("No results: " * state.problem[]; class = "chart-note error")
+    inputs = state.inputs[]
+    empty = [k => label for (k, label) in ("lines" => "a line (a conductor on a span)",
+        "weather" => "a weather case") if isempty(inputs[k])]
+    start = isempty(empty) ? () : (
+        DOM.h3(length(empty) == 2 ? "Start a study" : "Almost there"),
+        DOM.p("A study rates every line under every weather case. Add " *
+            join(last.(empty), " and ") * " on the left."),
+        DOM.p(example_button(events, "study", length(empty) == 2 ?
+            "Load the example study" : "Load the example $(list_label(only(empty)[1]))";
+            class = "primary")))
+    needed = isempty(state.missing[]) ? () : (DOM.h3("Still needed"),
+        DOM.ul([DOM.li(DOM.b(place), ": ", join(labels, ", "))
+            for (place, labels) in state.missing[]]...))
+    return DOM.div(start..., needed...; class = "chart-note")
+end
+
 # The Outputs tab's chart: the chosen plot, as an SVG image.
-function outputs_drawing(state)
-    state.scenarios[] === nothing &&
-        return DOM.div("No results: see the message above."; class = "chart-note")
+function outputs_drawing(state, events = Observable{Any}(nothing))
+    state.scenarios[] === nothing && return no_results_view(state, events)
     display = state.study[].display
     sel = selected(state)
     if state.plot[] == "Ratings"
@@ -374,17 +488,25 @@ function outputs_drawing(state)
 end
 
 # The Inputs tab: the chosen line, drawn by CairoMakie as an SVG image (a drawing that
-# does not change needs no interaction), or why it cannot be drawn.
+# does not change needs no interaction), or why it cannot be drawn. It needs the line and
+# the display units only, so a line is drawn before there is any weather.
 function inputs_drawing(state)
-    study = try
-        read_study(state.inputs[])
+    inputs, i = state.inputs[], state.line[]
+    isempty(inputs["lines"]) && return DOM.div("No line yet: add one on the left.";
+        class = "chart-note")
+    waiting = [labels for (place, labels) in state.missing[]
+               if place == strip(inputs["lines"][i]["name"]) || place == "Line $i"]
+    isempty(waiting) || return DOM.div(DOM.p("Drawn once these are given: " *
+        join(first(waiting), ", ") * "."); class = "chart-note")
+    line, units = try
+        read_line(inputs["lines"][i], i), parse_fields(DISPLAY_FIELDS,
+            get(inputs, "display", Dict()), "Display units")
     catch err
         err isa ArgumentError || err isa DomainError || rethrow()
         return DOM.div("Cannot draw the inputs: " * error_message(err);
-            class = "chart-note")
+            class = "chart-note error")
     end
-    line = study.lines[clamp(state.line[], 1, length(study.lines))]
-    return DOM.div(HTML(svg(plot_inputs(line; units = study.display))); class = "drawing")
+    return DOM.div(HTML(svg(plot_inputs(line; units))); class = "drawing")
 end
 
 # A figure as SVG text, without its XML declaration, to be put in the page as it is.
@@ -445,11 +567,30 @@ const SAVE_FILE = js"""async d => { if (!d) return;
     a.href = URL.createObjectURL(new Blob([d.text], {type: 'text/markdown'}));
     a.download = d.name; a.click(); }"""
 
+# The form is drawn again after some changes. This puts the cursor back in the field it
+# was in, unless it has gone elsewhere, so that the form can be filled in with Tab.
+const KEEP_FOCUS = js"""panel => {
+    let last = null;
+    const controls = 'input, select, .info';
+    panel.addEventListener('focusin', e => {
+        const field = e.target.closest('.field');
+        last = field && e.target.matches(controls) ? {id: field.id,
+            place: [...field.querySelectorAll(controls)].indexOf(e.target)} : null;
+    });
+    document.addEventListener('mousedown', e => {
+        if (!e.target.closest(controls)) last = null; });
+    new MutationObserver(() => {
+        if (!last || document.activeElement !== document.body) return;
+        const field = document.getElementById(last.id);
+        field?.querySelectorAll(controls)[last.place]?.focus({preventScroll: true});
+    }).observe(panel, {childList: true, subtree: true});
+}"""
+
 """
     app(; inputs, on_tab) -> Bonito.App
 
 The GUI as a Bonito app: each browser session gets its own state, starting from `inputs`
-(by default the study of the report template). `on_tab(+1)` is called when a session
+(by default an empty study). `on_tab(+1)` is called when a session
 opens and `on_tab(-1)` when it closes (Bonito closes a session some time after its tab
 is closed, in case it reconnects).
 """
@@ -489,13 +630,16 @@ function app(; inputs = nothing, on_tab = change -> nothing)
         end
         matrix = map((_...) -> scenario_matrix(events, state), state.form, state.results)
         draw_outputs() = (outputs[] = something(
-            draw_safely(() -> outputs_drawing(state), state), DOM.div()))
+            draw_safely(() -> outputs_drawing(state, events), state), DOM.div()))
         function draw_inputs()
             state.tab[] == "inputs" && drawn[] != state.drawing[] || return nothing
             drawn[] = state.drawing[]
             drawing[] = something(draw_safely(() -> inputs_drawing(state), state),
                 DOM.div())
         end
+        form = DOM.div(map(_ -> inputs_form(events, state), state.form);
+            class = "panel inputs")
+        Bonito.onload(session, form, KEEP_FOCUS)
         draw_outputs()
         on(_ -> draw_outputs(), state.results)
         on(_ -> draw_inputs(), state.drawing)
@@ -503,8 +647,7 @@ function app(; inputs = nothing, on_tab = change -> nothing)
         DOM.div(DOM.style(STYLE),
             DOM.div(
                 toolbar(events, state),
-                DOM.div(map(_ -> inputs_form(events, state), state.form);
-                    class = "panel inputs"),
+                form,
                 DOM.div(DOM.div(tabs, controls; class = "center-head"),
                     DOM.div(
                         DOM.div(outputs; class = "layer outputs-layer"),

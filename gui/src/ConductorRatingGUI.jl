@@ -41,6 +41,7 @@ include("sensitivity.jl")
 include("outputs.jl")
 include("plots.jl")
 include("report.jl")
+include("examples.jl")
 include("state.jl")
 include("view.jl")
 
@@ -92,7 +93,7 @@ function serve(; host = "127.0.0.1", port = 8080, open_browser = true, public_ur
         docs = default_docs(), stop_when_closed = false)
     # The first study and drawings compile for seconds: done here, not on the first visit.
     println("Preparing the first study…")
-    state = new_state()
+    state = new_state(report_inputs(report_template()))
     inputs_drawing(state)
     for plot in PLOTS
         outputs_drawing(merge(state, (; plot = Ref(plot))))

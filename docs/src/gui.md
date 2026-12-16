@@ -60,7 +60,14 @@ sliders; the numbers are the GUI's illustrative values, not a design.
 
 ## Using it
 
-- **Left: the inputs**, in sections that open and close.
+- **A new session is empty.** **Load the example study** fills in a line and a weather
+  case; **Add line** and **Add weather case** start one to fill in yourself (later ones
+  copy the last), and **Load example** adds the example's. What is still needed is listed
+  in the center until the study can be run.
+- **Left: the inputs**, in sections that open and close; a closed one states its main
+  values. The ⓘ by a label explains the field: hover over it, or tab to it. Inputs
+  seldom changed are folded under **More**, with their values beside it; the fold opens
+  by itself when something in it is wrong or still needed.
   - Each **line**: a conductor from the TransPowr data sheets (family, then code word),
     its surface (emissivity and absorptivity, with one **certainty slider** for both),
     voltage and conductors per phase, maximum and
@@ -69,12 +76,18 @@ sliders; the numbers are the GUI's illustrative values, not a design.
     height and clearance.
   - Each **weather case**: air temperature, wind speed and wind angle to the line, each
     with a **certainty slider** from low to high and its 95% range under it; the day of
-    the year and the solar time.
+    the year and the solar time. The **Preset** menu fills it in: summer day or night,
+    spring or fall day, winter day or night. The presets are illustrative, not from a
+    standard or a climate record, and for northern latitudes. All have the same wind,
+    0.61 m/s across the line, so two of them differ by air temperature and sun only.
   - **Settings**: the number of draws and their seed, the emergency durations, the
-    IEEE 738 time step, and the units results are shown in.
+    IEEE 738 time step, and the units results are shown in. **Ratings in** shows
+    ratings and currents as the line's three-phase power (MVA, the default) or as the
+    current per conductor; the other is given beside it in the summary.
 - **Every change runs the study again** (a run takes well under a second), so the
   results on screen always belong to the inputs on screen. An input that cannot be used
-  clears the results, and the message says which input and why.
+  clears the results, and the message says which input and why; the field is marked in
+  red where one input is at fault, and a click on the message goes to it.
 - **Center, Outputs tab:** one of three plots, and the results table under it.
   - *Rating and sag*: the selected scenario's span at the operating current, the
     distribution of its lowest point, and the distribution of its rating, with the

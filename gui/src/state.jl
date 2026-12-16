@@ -10,26 +10,44 @@
 const PLOTS = ["Rating and sag", "Ratings", "Emergency timeline", "Sensitivity"]
 
 """
-    new_state(inputs = report_inputs(report_template()))
+    new_state(inputs = starting_inputs())
 
-The state of a session, starting from `inputs` (by default the template's study).
+The state of a session, starting from `inputs` (by default an empty study).
 
 Observables, each bumped when its part of the page must be drawn again: `form` (the
 inputs), `drawing` (the Inputs tab), `results` (the Outputs tab, the scenario matrix and
 the summary), `dialog` (the save dialog), `tab` ("inputs" or "outputs"),
 `message`, `log` (the activity log) and `download` (a file for the browser to save).
 `scenarios` holds the results of the last run, or `nothing`; `study` the study it ran.
+Without results, `missing` lists the inputs still to be given (see `check_inputs`), and
+`invalid` is the path of the input that cannot be used, if one is known, with `problem`
+the reason. `closed` holds
+the form's sections that are closed, and `unfolded` the "More" folds that are open.
 """
-function new_state(inputs = report_inputs(report_template()))
+function new_state(inputs = starting_inputs())
     state = (; inputs = Ref{Dict{String,Any}}(inputs),
         form = Observable(0), drawing = Observable(0), results = Observable(0),
         scenarios = Observable{Any}(nothing), study = Ref{Any}(nothing),
         selected = Ref(1), line = Ref(1), plot = Ref(first(PLOTS)),
         tab = Observable("outputs"), dialog = Observable(false), closed = Set{String}(),
+        unfolded = Set{String}(), missing = Ref(Pair{String,Vector{String}}[]),
+        invalid = Ref{Any}(nothing), problem = Ref(""),
         message = Observable(""), error = Observable(false),
         log = Observable(Any[]), download = Observable{Any}(nothing))
+    close_subsections!(state)
     run!(state)
     return state
+end
+
+# The form's sections as a study first shows them: the groups open, so that the study's
+# parts are seen at once, and the lines, weather cases and settings in them closed.
+function close_subsections!(state)
+    inputs = state.inputs[]
+    empty!(state.closed)
+    empty!(state.unfolded)
+    union!(state.closed, ["analysis", "display"],
+        ["$list $i" for list in ("lines", "weather") for i in eachindex(inputs[list])])
+    return nothing
 end
 
 redraw_form!(state) = (state.form[] += 1; nothing)
@@ -54,27 +72,71 @@ function say!(state, text; error = false)
 end
 
 # Runs the study on the inputs as they are. Inputs that cannot be run clear the results
-# and say why, so that no result is shown for inputs other than those on screen.
+# and say why, so that no result is shown for inputs other than those on screen. Inputs
+# not given yet are no error: the page lists them.
 function run!(state)
+    inputs = state.inputs[]
+    state.line[] = clamp(state.line[], 1, max(1, length(inputs["lines"])))
+    (; invalid, missing) = check_inputs(inputs)
+    state.missing[] = missing
+    mark_invalid!(state, invalid === nothing ? nothing : invalid.path)
+    unfold!(state)
+    invalid === nothing || return no_results!(state, invalid.message; error = true)
+    is_incomplete(state) && return no_results!(state, "")
     elapsed = @elapsed try
-        study = read_study(state.inputs[])
+        study = read_study(inputs)
         scenarios = run_study(study)
         state.study[] = study
         state.scenarios[] = scenarios
         state.selected[] = clamp(state.selected[], 1, length(scenarios))
     catch err
         err isa ArgumentError || err isa DomainError || rethrow()
-        state.scenarios[] = nothing
-        state.drawing[] += 1
-        redraw_results!(state)
-        say!(state, error_message(err); error = true)
-        return nothing
+        return no_results!(state, error_message(err); error = true)
     end
-    state.line[] = clamp(state.line[], 1, length(state.inputs[]["lines"]))
     state.drawing[] += 1
     redraw_results!(state)
     n = length(state.scenarios[])
     say!(state, "Rated $n scenario$(n == 1 ? "" : "s") in $(round(elapsed; digits = 2)) s.")
+    return nothing
+end
+
+function no_results!(state, text; error = false)
+    state.scenarios[] = nothing
+    state.problem[] = text
+    state.drawing[] += 1
+    say!(state, text; error)
+    redraw_results!(state)
+    return nothing
+end
+
+# Marks the input at `path` in the form, with the sections it is in open, or none.
+function mark_invalid!(state, path)
+    path == state.invalid[] && return nothing
+    state.invalid[] = path
+    if path !== nothing
+        table = first(path)
+        outer = table in ("lines", "weather") ? table : "settings"
+        setdiff!(state.closed, (outer, join(path[1:end-1], " ")))
+    end
+    redraw_form!(state)
+    return nothing
+end
+
+fold_key(path, title) = join([path; "more"; title], " ")
+
+# Opens each fold with something in it to attend to: the input that cannot be used, or a
+# required one still empty once everything in view in its group is entered.
+function unfold!(state)
+    before = length(state.unfolded)
+    for (; path, table, groups) in input_tables(state.inputs[]), (title, fields) in groups
+        needed(f) = !f.optional && is_blank(f, get(table, f.key, nothing))
+        folded = filter(f -> f.more, fields)
+        if any(f -> Any[path; f.key] == state.invalid[], folded) ||
+                (any(needed, folded) && !any(f -> !f.more && needed(f), fields))
+            push!(state.unfolded, fold_key(path, title))
+        end
+    end
+    length(state.unfolded) == before || redraw_form!(state)
     return nothing
 end
 
@@ -121,8 +183,11 @@ Apply one event from the page. Every action of the GUI is one of these:
 - `unit` (path, unit): a new unit for a quantity; the number is converted.
 - `current` (line, value): the operating current of a line (A), from the slider; an
   empty value gives the median rating.
-- `add` / `remove` (list, index): add a copy of the last line or weather case, or remove
-  one.
+- `add` / `remove` (list, index): add a copy of the last line or weather case (the first
+  one starts nearly empty, see `STARTING_LINE`), or remove one.
+- `example` (list): add the example's line or weather case; for the list "study", to
+  whichever of the two has none.
+- `preset` (index, name): fill in a weather case from `WEATHER_PRESETS`.
 - `plot` (name); `select` (index: the scenario, one at a time); `line` (index);
   `tab` (name); `toggle` (section, open).
 - `dialog` (open); `save` (name, scenarios, outputs): write the report with the
@@ -156,7 +221,7 @@ function handle_set!(state, event)
         return changed!(state, path)
     end
     if field !== nothing && field.type === :quantity
-        _, unit = split_value(string(get(node, key, "")))
+        _, unit = split_quantity(field, string(get(node, key, "")))
         value = join_value(value, isempty(unit) ? first(field.options) : unit)
     elseif field !== nothing && field.type in (:number, :certainty)
         value = number_value(value)
@@ -173,9 +238,7 @@ function handle_set!(state, event)
         redraw_form!(state)
     elseif key == "family" && path[1] == "lines"
         node["conductor"] = ""
-        say!(state, "$(strip(node["name"])): choose a $value conductor.")
         redraw_form!(state)
-        return nothing
     elseif key in ("name", "conductor") || (field !== nothing && field.type === :certainty)
         redraw_form!(state)                # titles, notes and 95% ranges follow
     end
@@ -194,9 +257,15 @@ end
 function handle_unit!(state, event)
     path = normalize(event["path"])
     node, key = parent_and_key(state.inputs[], path)
-    node[key] = convert_value(string(get(node, key, "")), String(event["unit"]))
+    number, unit = split_quantity(field_at(path), string(get(node, key, "")))
+    new_unit = String(event["unit"])
+    # With no number to convert, the unit is kept for the one to come.
+    node[key] = tryparse(Float64, number) === nothing ? join_value(number, new_unit) :
+        convert_value(join_value(number, unit), new_unit)
     log!(state, "$(input_name(state.inputs[], path)) in $(event["unit"]): $(node[key])")
     redraw_form!(state)                    # the number changed, not the quantity
+    state.invalid[] == path && run!(state)
+    return nothing
 end
 
 function handle_current!(state, event)
@@ -255,10 +324,67 @@ end
 function handle_add!(state, event)
     key = String(event["list"])
     list = state.inputs[][key]
-    item = deepcopy(last(list))
-    item["name"] = new_name(list, key == "lines" ? "Line" : "Weather case")
+    name = new_name(list, key == "lines" ? "Line" : "Weather case")
+    item = isempty(list) ? copy(key == "lines" ? STARTING_LINE : STARTING_WEATHER) :
+        deepcopy(last(list))
+    item["name"] = name
+    from = isempty(list) ? "" : ", a copy of $(strip(last(list)["name"]))"
+    add_item!(state, key, item)
+    log!(state, "Added $name$from.")
+    redraw_form!(state)
+    run!(state)
+end
+
+# Adds an item at the end of its list, its section open, to be edited.
+function add_item!(state, key, item)
+    list = state.inputs[][key]
     keeping_report_choice!(() -> push!(list, item), state.inputs[])
-    log!(state, "Added $(item["name"]), a copy of $(strip(list[end-1]["name"])).")
+    delete!(state.closed, "$key $(length(list))")
+    return nothing
+end
+
+# `name`, or the first of "name 2", "name 3"… that no other item of `list` has.
+function unused_name(list, name, item = nothing)
+    names = Set(strip(x["name"]) for x in list if x !== item)
+    name in names || return name
+    n = 2
+    while "$name $n" in names
+        n += 1
+    end
+    return "$name $n"
+end
+
+function handle_example!(state, event)
+    key = String(event["list"])
+    keys = key == "study" ?
+        filter(k -> isempty(state.inputs[][k]), ["lines", "weather"]) : [key]
+    for k in keys
+        item = example_item(k)
+        item["name"] = unused_name(state.inputs[][k], item["name"])
+        add_item!(state, k, item)
+        push!(state.closed, "$k $(length(state.inputs[][k]))")     # complete: closed
+        log!(state, "Added the example $(list_label(k)) $(item["name"]).")
+    end
+    redraw_form!(state)
+    run!(state)
+end
+
+# Fills in a weather case. A name the GUI gave it, or an earlier preset, follows; a name
+# of the user's own stays.
+function handle_preset!(state, event)
+    list = state.inputs[]["weather"]
+    case, name = list[Int(event["index"])], String(event["name"])
+    i = findfirst(p -> first(p) == name, WEATHER_PRESETS)
+    i === nothing && throw(ArgumentError("no weather preset $(repr(name)); expected one " *
+        "of $(join(first.(WEATHER_PRESETS), ", "))"))
+    old = strip(case["name"])
+    given = replace(old, r" \d+$" => "")
+    merge!(case, deepcopy(last(WEATHER_PRESETS[i])))
+    if isempty(old) || given == "Weather case" || given in first.(WEATHER_PRESETS)
+        new = unused_name(list, name, case)
+        keeping_report_choice!(() -> (case["name"] = new), state.inputs[])
+    end
+    log!(state, "$(strip(case["name"])): set to the preset $name")
     redraw_form!(state)
     run!(state)
 end
@@ -266,21 +392,40 @@ end
 function handle_remove!(state, event)
     key = String(event["list"])
     list = state.inputs[][key]
-    length(list) > 1 ||
-        throw(ArgumentError("a study needs at least one $(list_label(key))"))
     i = Int(event["index"])
     name = strip(list[i]["name"])
     keeping_report_choice!(() -> deleteat!(list, i), state.inputs[])
+    foreach(keys -> close_gap!(keys, key, i), (state.closed, state.unfolded))
     log!(state, "Removed $name.")
     redraw_form!(state)
     run!(state)
 end
 
+# Sections are known by their place ("lines 2", "lines 2 more Operation"): those after a
+# removed one move up with theirs.
+function close_gap!(sections, key, i)
+    moved = String[]
+    for section in sections
+        m = match(Regex("^$key (\\d+)(.*)\$"), section)
+        n = m === nothing ? 0 : parse(Int, m[1])
+        n == i && continue
+        push!(moved, n > i ? "$key $(n - 1)$(m[2])" : section)
+    end
+    empty!(sections)
+    union!(sections, moved)
+    return nothing
+end
+
 file_name(title) = string(isempty(strip(title)) ? "study" :
     strip(replace(lowercase(title), r"[^a-z0-9]+" => "-"), '-'), ".qmd")
 
+is_incomplete(state) = !isempty(state.missing[]) || isempty(state.inputs[]["lines"]) ||
+    isempty(state.inputs[]["weather"])
+
 function handle_dialog!(state, event)
     open = Bool(event["open"])
+    open && state.scenarios[] === nothing && is_incomplete(state) && throw(ArgumentError(
+        "the study is not complete: enter the inputs listed in the center first"))
     open && read_study(state.inputs[])     # say what is wrong before choosing outputs
     state.dialog[] = open
 end
@@ -312,6 +457,7 @@ function handle_open!(state, event)
     state.inputs[] = inputs
     state.line[] = 1
     state.selected[] = 1
+    close_subsections!(state)
     redraw_form!(state)
     log!(state, "Opened $name.")
     run!(state)
@@ -334,7 +480,7 @@ function handle_select!(state, event)
 end
 
 function handle_line!(state, event)
-    state.line[] = clamp(Int(event["index"]), 1, length(state.inputs[]["lines"]))
+    state.line[] = clamp(Int(event["index"]), 1, max(1, length(state.inputs[]["lines"])))
     state.drawing[] += 1
 end
 
@@ -347,13 +493,18 @@ end
 
 function handle_toggle!(state, event)
     section = String(event["section"])
-    event["open"] ? delete!(state.closed, section) : push!(state.closed, section)
+    if occursin(" more ", section)         # a fold starts closed, other sections open
+        event["open"] ? push!(state.unfolded, section) : delete!(state.unfolded, section)
+    else
+        event["open"] ? delete!(state.closed, section) : push!(state.closed, section)
+    end
     return nothing
 end
 
 const HANDLERS = Dict(
     "set" => handle_set!, "unit" => handle_unit!, "current" => handle_current!,
-    "add" => handle_add!, "remove" => handle_remove!,
+    "add" => handle_add!, "example" => handle_example!,
+    "preset" => handle_preset!, "remove" => handle_remove!,
     "dialog" => handle_dialog!, "save" => handle_save!, "open" => handle_open!,
     "plot" => handle_plot!, "select" => handle_select!,
     "line" => handle_line!, "tab" => handle_tab!, "toggle" => handle_toggle!)

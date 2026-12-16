@@ -17,3 +17,7 @@ references/TransPowr® AAC Bare Overhead Conductor (US).pdf
 references/TransPowr® ACAR Bare Overhead Conductor (US).pdf
 references/TransPowr® ACCC®-TW Bare Overhead Conductor (Canada).pdf
 references/TransPowr® ACSR Bare Overhead Conductor (US).pdf
+
+# Hosting files, kept locally
+/deploy/
+/.dockerignore
