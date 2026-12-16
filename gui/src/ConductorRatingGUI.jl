@@ -76,8 +76,9 @@ end
 Serves the GUI at `http://host:port` and opens it in the browser. Each browser tab is a
 session of its own. Bound to this computer only (`127.0.0.1`) unless `host` says
 otherwise. Behind a tunnel or proxy, `public_url` is the address visitors use (see
-`share.sh`). Files are opened and saved by the visitor's browser: the server reads and
-writes none.
+`share.sh`). If `port` is taken, the GUI uses the next free one, or throws if there is a
+`public_url`, which leads to `port`. Files are opened and saved by the visitor's
+browser: the server reads and writes none.
 
 With `stop_when_closed`, the server closes itself once its last tab has closed and no
 other has opened for `GRACE` seconds (Bonito keeps a closed tab's session for half a
@@ -101,8 +102,15 @@ function serve(; host = "127.0.0.1", port = 8080, open_browser = true, public_ur
     server = Ref{Any}(nothing)        # the server, for the tabs to stop it
     on_tab(change) = tab_changed!(tabs, change, server[], stop_when_closed)
     server[] = Bonito.Server(app(; on_tab), host, port; proxy...)
+    # With `port` taken, Bonito serves on the next free one. The tunnel or proxy knows only
+    # `port`: visitors would see whatever holds it, such as an older GUI.
+    if server[].port != port && !isempty(public_url)
+        close(server[])
+        error("port $port is in use, perhaps by a GUI still running: stop that one first " *
+            "(`lsof -nP -iTCP:$port -sTCP:LISTEN` shows its PID)")
+    end
     serve_docs!(server[], docs)
-    url = "http://localhost:$port"
+    url = "http://localhost:$(server[].port)"
     println("ConductorRating GUI at $url", isempty(public_url) ? "" : " and $public_url",
         stop_when_closed ? ". It stops when its last tab closes, or with Ctrl-C." :
             ". Press Ctrl-C to stop.")

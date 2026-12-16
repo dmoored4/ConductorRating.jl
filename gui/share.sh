@@ -35,5 +35,23 @@ if [ -z "$url" ]; then
     exit 1
 fi
 
+# Cloudflare can take minutes to publish a link's address, or never do it, and until then
+# nobody can open it. Its own nameserver is asked: other resolvers would remember an early "no such name".
+host=${url#https://}
+echo "Waiting for Cloudflare to publish the link (up to 5 minutes)…"
+published=""
+for _ in $(seq 60); do
+    published=$(dig +short +time=3 +tries=1 "$host" @kevin.ns.cloudflare.com 2>/dev/null |
+        grep -E '^[0-9.]+$' || true)
+    [ -n "$published" ] && break
+    sleep 5
+done
+if [ -z "$published" ]; then
+    echo "Cloudflare made the link $url but has not published its address, so it would not"
+    echo "open for anyone. The GUI is not at fault: try again later, or run it on this"
+    echo "computer only with: julia gui/run.jl"
+    exit 1
+fi
+
 echo "Public link: $url  (send this once the GUI says it is serving)"
 caffeinate -dims julia run.jl "$url"

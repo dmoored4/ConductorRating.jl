@@ -312,6 +312,17 @@ event(action; kwargs...) = Dict{String,Any}("action" => action,
     sleep(GRACE + 1)
     @test !isopen(server) && isopen(shared)
 
+    # With its port taken, the GUI uses another, but not behind a public link, which
+    # would lead to whatever holds the port.
+    first_gui = ConductorRatingGUI.serve(; port = 18080, open_browser = false)
+    taken = first_gui.port
+    second_gui = ConductorRatingGUI.serve(; port = taken, open_browser = false)
+    @test second_gui.port != taken
+    @test_throws "port $taken is in use" ConductorRatingGUI.serve(; port = taken,
+        public_url = "https://example.com")
+    close(second_gui)
+    close(first_gui)
+
     # The Inputs tab is an SVG drawing, or says why the inputs cannot be drawn.
     fresh = new_state()
     drawing = string(ConductorRatingGUI.inputs_drawing(fresh))
